@@ -900,20 +900,18 @@ async function deleteGalleryImage(id){
 const COURSE_FEES = { "MPC - JEE Advanced": 150000, "MPC - JEE Mains": 125000, "MPC - EAPCET": 100000, "MPC - AP EAPCET": 100000, "MPC - eapset": 100000, "BiPC - NEET": 150000, "BiPC - EAPCET": 100000, "BiPC - AP EAPCET": 100000, "BiPC - eapset": 100000 };
 const HOSTEL_FEE = 60000; const TRANSPORT_FEE = 15000;
 
-let allStudents = JSON.parse(localStorage.getItem("adminStudentsData") || "[]");
-let fees = JSON.parse(localStorage.getItem("adminFees") || "{}");
-let results = JSON.parse(localStorage.getItem("adminResults") || "[]");
-let achievements = JSON.parse(localStorage.getItem("adminAchievements") || "[]");
-let allNotices = JSON.parse(localStorage.getItem("allNotices") || "[]");
-let globalNotices = JSON.parse(localStorage.getItem("globalNotices") || "[]");
+let allStudents = [];
+let fees = {};
+let results = [];
+let achievements = [];
+let allNotices = [];
+let globalNotices = [];
+
+// Data is stored exclusively in MongoDB; clear any legacy browser cache keys
+["adminStudentsData", "adminFees", "adminResults", "adminAchievements", "adminNotices", "allNotices", "globalNotices"].forEach(k => localStorage.removeItem(k));
 
 function persist() {
-    localStorage.setItem("adminStudentsData", JSON.stringify(allStudents));
-    localStorage.setItem("adminFees", JSON.stringify(fees));
-    localStorage.setItem("adminResults", JSON.stringify(results));
-    localStorage.setItem("adminAchievements", JSON.stringify(achievements));
-    localStorage.setItem("allNotices", JSON.stringify(allNotices));
-    localStorage.setItem("globalNotices", JSON.stringify(globalNotices));
+    // No-op: all application data is persisted in MongoDB Atlas via SchoolAPI
 }
 
 function money(n) { return "₹" + Number(n || 0).toLocaleString("en-IN"); }
@@ -2311,13 +2309,53 @@ function openStudentTermFeeModal(studentId) {
     document.body.insertAdjacentHTML('beforeend', modalHtml);
 }
 
+let lastCloudSyncSig = '';
+let cloudSyncInFlight = false;
+
+async function refreshFromCloud(roleType) {
+    if (!window.SchoolAPI || cloudSyncInFlight || document.hidden) return;
+    cloudSyncInFlight = true;
+    try {
+        const data = await window.SchoolAPI.syncDashboard(roleType || 'superadmin');
+        if (!data) return;
+        const sig = JSON.stringify({
+            s: (data.students || []).map(x => [x.id, x.name, x.att, x.campus, (x.results || []).length]),
+            f: Object.entries(data.fees || {}).map(([k, v]) => [k, v.total, v.paid])
+        });
+        if (sig !== lastCloudSyncSig) {
+            lastCloudSyncSig = sig;
+            if (Array.isArray(data.students)) allStudents = data.students;
+            if (data.fees) fees = data.fees;
+            if (Array.isArray(data.notices)) {
+                allNotices = data.notices;
+                globalNotices = data.notices;
+            }
+            if (Array.isArray(data.achievements)) achievements = data.achievements;
+            enrichAllStudents();
+            renderAll();
+        }
+    } catch (e) {
+        // Ignore transient background sync errors
+    } finally {
+        cloudSyncInFlight = false;
+    }
+}
+
+function startCloudAutoSync(roleType) {
+    window.addEventListener('focus', () => refreshFromCloud(roleType));
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshFromCloud(roleType);
+    });
+    setInterval(() => refreshFromCloud(roleType), 15000);
+}
+
 /* ================= BOOT ================= */
 window.onload = async function() {
     if (window.SchoolAPI) {
         try {
             const data = await window.SchoolAPI.syncDashboard('superadmin');
-            if (data && data.students && data.students.length > 0) allStudents = data.students;
-            if (data && data.fees && Object.keys(data.fees).length > 0) fees = data.fees;
+            if (data && Array.isArray(data.students)) allStudents = data.students;
+            if (data && data.fees) fees = data.fees;
             if (data && Array.isArray(data.notices)) {
                 allNotices = data.notices;
                 globalNotices = data.notices;
@@ -2367,6 +2405,7 @@ window.onload = async function() {
     initAnalyticsPage();
     initFeesPage();
     await loadAdminAccounts(); // Load admins from DB on every page load
+    startCloudAutoSync('superadmin');
 };
 
 /* ================= SEARCH & DELETE STUDENT BY ID ================= */
