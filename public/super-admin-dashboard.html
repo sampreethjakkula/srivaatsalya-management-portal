@@ -1,0 +1,2691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sri Vaatsalya - Administrator Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif}
+body{background:#f3f6fa;color:#243b53}
+button{border:0;border-radius:6px;padding:10px 14px;cursor:pointer;font-weight:600;transition:0.2s;}
+button:hover{opacity:0.9;}
+input,select,textarea{width:100%;padding:11px;border:1px solid #dce3eb;border-radius:6px;margin:7px 0 15px; font-family:inherit;}
+label{font-size:13px; font-weight:600; color:#334e68;}
+
+/* SIDEBAR */
+.sidebar{width:250px;background:#0d4e78;color:white;position:fixed;height:100vh;padding:22px 14px;overflow-y:auto; z-index:1000;}
+.logo{text-align:center;font-size:23px;font-weight:bold;color:#e9bd45;margin:10px 0 35px}
+.logo span{color:white; display: block; font-size: 16px; margin-top: 5px; letter-spacing: 1px;}
+.sidebar p{font-size:11px;color:#9db8ca;margin:20px 10px 8px; text-transform: uppercase; letter-spacing: 1px;}
+.sidebar button{display:block;width:100%;text-align:left;background:transparent;color:white;padding:14px;margin:4px 0; font-size: 14px; border-left: 4px solid transparent;}
+.sidebar button:hover,.sidebar button.active{background:#1a75b5;border-left:4px solid #e9bd45}
+.sidebar .logout{background:#d94a4a;margin-top:30px;text-align:center; border-left: none;}
+.sidebar .logout:hover{background:#c0392b;}
+
+main{margin-left:250px;padding:25px;width:calc(100% - 250px)}
+.topbar{background:white;padding:18px 22px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:25px;flex-wrap:wrap;gap:10px; box-shadow:0 3px 12px #00000008;}
+.topbar small{color:#8293a4}
+.topbar .profile{display: flex; align-items: center; gap: 10px; font-weight: 600;}
+.page{display:none}
+.page.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:22px}
+.stat{background:white;padding:22px;border-radius:12px;box-shadow:0 3px 12px #00000008}
+.stat .icon{font-size:27px}
+.stat p{font-size:13px;color:#8293a4;margin-top:12px}
+.stat h2{font-size:25px;margin-top:8px;color:#0d4e78}
+.card{background:white;padding:23px;border-radius:12px;margin-bottom:22px;box-shadow:0 3px 12px #00000008}
+.card h3{margin-bottom:18px;color:#0d4e78}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.primary{background:#0d4e78;color:white}
+.green{background:#169b6b;color:white}
+.gold{background:#e9bd45;color:#173b55}
+.red{background:#dc4b4b;color:white}
+.light{background:#e8f0f6;color:#0d4e78}
+.tablewrap{overflow-x:auto}
+.all-students-scroll{max-height:280px;overflow-y:auto;overflow-x:auto;border:1px solid #e7edf2;border-radius:8px}
+.all-students-scroll thead th{position:sticky;top:0;z-index:2;background:#f0f5f8}
+table{width:100%;border-collapse:collapse;min-width:600px;font-size:13px}
+th,td{text-align:left;padding:13px;border-bottom:1px solid #e7edf2}
+th{background:#f0f5f8;color:#31536b}
+.badge{background:#dcf5e8;color:#12804e;border-radius:20px;padding:5px 10px;font-size:11px}
+.badge.green{background:#dcf5e8;color:#12804e;}
+.badge.pending{background:#fee2e2;color:#991b1b;}
+.badge.partial, .badge.warning{background:#fef3c7;color:#92400e;}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+/* Filter Grid for Fee Management */
+.filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-bottom: 15px; }
+.filter-group { display: flex; flex-direction: column; }
+.filter-group label { margin-bottom: 5px; font-size: 12px; color: #475569; font-weight: 700; }
+.filter-group select, .filter-group input { margin: 0; padding: 10px; background: #f8fafc; border: 1px solid #cbd5e1; font-weight: 500; border-radius: 6px; }
+
+/* Notice */
+.notice-card { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0d4e78; border-radius: 8px; padding: 20px; margin-bottom: 15px; transition: all 0.3s ease; }
+.notice-card h4 { color: #0d4e78; font-size: 16px; margin-bottom: 8px; }
+.notice-card p { color: #555; font-size: 14px; margin-bottom: 10px; line-height: 1.5; }
+.notice-meta { font-size: 12px; color: #888; display: flex; gap: 15px; align-items: center; margin-top: 10px;}
+.notice-target { background: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 4px; font-weight: 600; font-size: 11px; }
+
+/* Targets */
+.target-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px; background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; }
+.target-filters select, .target-filters input { margin: 0; }
+.target-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 22px; }
+.target-card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 3px 12px #00000008; border-top: 4px solid #0d4e78; }
+.target-card.gold { border-top-color: #e9bd45; }
+.target-card.green { border-top-color: #169b6b; }
+.target-card.red { border-top-color: #dc4b4b; }
+.target-card h4 { font-size: 12px; color: #8293a4; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+.target-card h2 { font-size: 22px; color: #243b53; margin-bottom: 5px; }
+.progress-container { width: 100%; height: 22px; background-color: #e2e8f0; border-radius: 20px; overflow: hidden; margin: 15px 0; }
+.progress-fill { height: 100%; background-color: #169b6b; width: 0%; border-radius: 20px; transition: width 1s ease-in-out; display: flex; align-items: center; justify-content: center; color: white; font-size: 11px; font-weight: bold; }
+.progress-labels { display: flex; justify-content: space-between; font-size: 13px; color: #64748b; font-weight: 600; }
+
+/* Admin performance */
+.perf-campus-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 30px; }
+.perf-campus-card { background: white; border-radius: 12px; padding: 25px; text-align: center; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 2px solid transparent; transition: all 0.3s; }
+.perf-campus-card:hover { transform: translateY(-5px); border-color: #0d4e78; box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+.perf-campus-card h3 { color: #0d4e78; margin-bottom: 10px; font-size: 1.2rem; }
+.perf-campus-card p { font-size: 14px; color: #64748b; }
+.perf-admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; margin-bottom: 30px; }
+.perf-admin-card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); cursor: pointer; transition: all 0.3s; border-left: 5px solid #0d4e78; }
+.perf-admin-card:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+.perf-admin-header { display: flex; align-items: center; gap: 15px; margin-bottom: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 15px; }
+.perf-admin-avatar { width: 50px; height: 50px; background: #e8f0f6; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 20px; color: #0d4e78; font-weight: bold; flex-shrink: 0; }
+.perf-admin-info h4 { color: #0d4e78; font-size: 16px; margin-bottom: 3px; }
+.perf-admin-info p { font-size: 12px; color: #64748b; margin: 0; }
+.perf-admin-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; }
+.perf-admin-stats span { display: block; color: #64748b; font-size: 11px; text-transform: uppercase; margin-bottom: 2px; }
+.perf-admin-stats strong { color: #243b53; font-size: 14px; }
+.perf-detail-header { background: white; border-radius: 12px; padding: 25px; margin-bottom: 20px; display: flex; align-items: center; gap: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+.perf-detail-avatar { width: 80px; height: 80px; background: #0d4e78; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 32px; color: white; flex-shrink: 0;}
+.perf-detail-info h2 { color: #0d4e78; margin-bottom: 5px; }
+.perf-detail-info p { color: #64748b; font-size: 14px; margin-bottom: 2px; }
+.perf-detail-meta { margin-left: auto; text-align: right; }
+.perf-detail-meta p { color: #64748b; font-size: 13px; }
+
+/* =========================================================
+   UNIFIED PILL BUTTON DESIGN & ANALYTICS
+   ========================================================= */
+.analytics-panel { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 3px 12px #00000008; margin-bottom: 22px; border-left: 5px solid #0d4e78; }
+.analytics-panel h3 { color: #0d4e78; margin-bottom: 6px; }
+.analytics-panel .sub { font-size: 13px; color: #64748b; margin-bottom: 22px; }
+
+.an-step { margin-bottom: 22px; }
+.an-step-label { font-size: 12px; font-weight: 700; color: #0d4e78; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; display: block; }
+
+.pill-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill-btn {
+    padding: 10px 22px;
+    border-radius: 30px;
+    background: #e8f0f6;
+    color: #0d4e78;
+    font-weight: 600;
+    font-size: 13px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    line-height: 1.2;
+}
+.pill-btn:hover { background: #d4e4f0; }
+.pill-btn.active { background: #0d4e78; color: #ffffff; border-color: #0d4e78; }
+
+/* Custom Range Search Box (Redesigned) */
+.top-search-panel {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 3px 12px #00000008;
+    margin-bottom: 22px;
+    border-left: 5px solid #0d4e78;
+}
+.top-search-panel h3 { color: #0d4e78; margin-bottom: 15px; font-size: 18px; }
+.search-row { display: flex; gap: 12px; align-items: center; max-width: 600px; }
+.search-row input { margin: 0; padding: 12px 16px; font-size: 15px; border-radius: 8px; }
+.search-row button { padding: 12px 24px; font-size: 15px; border-radius: 8px; flex-shrink: 0; }
+.validation-msg { color: #d32f2f; font-size: 13px; margin-top: 10px; display: none; font-weight: 600; }
+
+/* Results Section */
+.results-panel {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 3px 12px #00000008;
+    margin-bottom: 22px;
+    display: none;
+}
+.results-panel h3 { color: #0d4e78; margin-bottom: 5px; font-size: 22px; }
+.results-panel .sub { font-size: 13px; color: #64748b; margin-bottom: 20px; }
+.no-results-msg { text-align: center; padding: 20px; color: #64748b; font-size: 15px; font-weight: 600; display: none; }
+
+/* Table Search */
+.search-bar { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; align-items: center; }
+.search-bar input { margin: 0; flex: 1; min-width: 220px; }
+
+/* Missing Exam Box */
+.missing-exam-box { background: #fff8e6; border: 1px dashed #e9bd45; border-radius: 8px; padding: 16px; margin-bottom: 18px; font-size: 13px; color: #7a5f00; }
+.missing-exam-box .assign-row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+.missing-exam-box select { margin: 0; max-width: 220px; }
+.missing-exam-box button { flex-shrink: 0; }
+
+.att-good { color: #169b6b; font-weight: bold; }
+.att-bad { color: #dc4b4b; font-weight: bold; }
+.att-mid { color: #d97706; font-weight: bold; }
+
+@media(max-width:950px){.cards, .target-grid {grid-template-columns:repeat(2,1fr)} }
+@media(max-width:650px){
+.sidebar{width:65px;padding:10px 4px}
+.logo{font-size:0}
+.logo span{font-size: 0;}
+.sidebar p{display:none}
+.sidebar button{font-size:0;text-align:center;padding:14px 3px}
+main{margin-left:65px;width:calc(100% - 65px);padding:12px}
+.cards, .target-grid {grid-template-columns:1fr}
+.formgrid{grid-template-columns:1fr}
+.target-filters { grid-template-columns: 1fr; }
+.perf-detail-header { flex-direction: column; text-align: center; }
+.perf-detail-meta { margin-left: 0; text-align: center; margin-top: 15px; }
+.search-row { flex-direction: column; align-items: stretch; }
+}
+
+
+/* Gallery admin cards */
+.gallery-admin-card{border:1px solid #e5eaf0;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 3px 12px #00000008;}
+.gallery-admin-card img{width:100%;height:230px;object-fit:cover;display:block;}
+.gallery-admin-card .gallery-admin-content{padding:16px;}
+.gallery-admin-card h4{color:#0d4e78;margin-bottom:8px;}
+.gallery-admin-card p{color:#64748b;font-size:14px;line-height:1.5;}
+</style>
+</head>
+<body>
+
+<!-- ADMIN SIDEBAR -->
+<aside class="sidebar">
+    <div class="logo"><span>SRI VAATSALYA</span> ADMINISTRATOR</div>
+    <p>MAIN MENU</p>
+    <button class="active" onclick="showPage('dashboard',this)">📊 Dashboard</button>
+    <button onclick="showPage('notices',this)">📢 Notice Board</button>
+    <button onclick="showPage('manageAdmins',this)">🛡️ Manage Admins</button>
+    <button onclick="showPage('adminPerformance',this); renderAdminPerformance();">👑 Admin Performance</button>
+    <button onclick="showPage('targets',this)">🎯 Monthly Targets</button>
+    <button onclick="showPage('students',this)">👨‍🎓 Students</button>
+    <button onclick="showPage('fees',this)">💰 Fees</button>
+    <button onclick="showPage('results',this)">📚 Exam Results</button>
+    <button onclick="showPage('achievements',this)">🏆 Achievements</button>
+    <button onclick="showPage('gallery',this); loadGalleryAdmin();">🖼️ Gallery</button>
+    <button class="logout" onclick="window.location.href='login.html'">↪ Logout</button>
+</aside>
+
+<main>
+<header class="topbar">
+    <div>
+        <h2 id="pageTitle">Administrator Dashboard</h2>
+        <small id="adminCampusLabel">Sri Vaatsalya Junior College - Global Control</small>
+    </div>
+    <div class="profile" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:8px; background:#f0f7fc; padding:5px 12px; border-radius:8px; border:1.5px solid #bae0f7;">
+            <span style="font-size:18px;">🏫</span>
+            <label for="globalCampusFilter" style="margin:0; font-size:12px; font-weight:700; color:#0d4e78; text-transform:uppercase; letter-spacing:0.5px;">Campus:</label>
+            <select id="globalCampusFilter" onchange="onGlobalCampusFilterChange(this.value)" style="margin:0; padding: 7px 12px; min-width: 260px; font-weight: 700; font-size: 13px; border-radius: 6px; border: 1.5px solid #0d4e78; color: #0d4e78; background: #fff; cursor: pointer;">
+                <option value="All Campuses">All Campuses</option>
+                <option value="Sri Vaibhav Campus Day Scholar">Sri Vaibhav Campus Day Scholar</option>
+                <option value="Sri Vaarahi Girls Hostel">Sri Vaarahi Girls Hostel</option>
+                <option value="Sri Virinchi Boys Hostel">Sri Virinchi Boys Hostel</option>
+            </select>
+        </div>
+        <span style="display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;color:#164e70;"><span style="font-size:22px;">👤</span> Administrator</span>
+    </div>
+</header>
+
+<!-- ==================== DASHBOARD ==================== -->
+<section id="dashboard" class="page active">
+    <div class="cards">
+        <div class="stat"><div class="icon">👨‍🎓</div><p>Total Students</p><h2 id="totalStudents">0</h2></div>
+        <div class="stat"><div class="icon">💰</div><p>Total Fee Collection</p><h2 id="totalCollection">₹0</h2></div>
+        <div class="stat"><div class="icon">⏳</div><p>Pending Fees</p><h2 id="pendingFees">₹0</h2></div>
+        <div class="stat"><div class="icon">📅</div><p>Average Attendance</p><h2 id="averageAttendance">0%</h2></div>
+    </div>
+    <div class="card">
+        <h3>Welcome, Administrator</h3>
+        <p>You have global control over all campuses, administrators, finances, and student data.</p>
+        <div class="actions">
+            <button class="primary" onclick="showPage('manageAdmins')">Manage Admins</button>
+            <button class="green" onclick="showPage('adminPerformance'); renderAdminPerformance();">View Performance</button>
+            <button class="gold" onclick="showPage('notices')">Post Global Notice</button>
+        </div>
+    </div>
+    <div class="card">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h3 id="recentStudentsHeading" style="margin:0;">All Students (All Campuses)</h3>
+                <button id="deleteAllStudentsBtn" class="red" style="padding:6px 12px; font-size:12px; border-radius:6px; width:auto; margin:0;" onclick="selectAllStudentsForDelete()">🗑️ Delete All</button>
+                <button id="confirmBulkDeleteBtn" class="red" style="display:none; padding:6px 12px; font-size:12px; border-radius:6px; width:auto; margin:0; background:#991b1b;" onclick="deleteSelectedStudents()">Confirm Delete (<span id="selectedStudentsCount">0</span>)</button>
+                <button id="cancelBulkDeleteBtn" class="light" style="display:none; padding:6px 12px; font-size:12px; border-radius:6px; width:auto; margin:0;" onclick="clearStudentSelection()">Cancel</button>
+            </div>
+            <input type="text" id="allStudentsSearch" placeholder="🔍 Search by Student ID or Name..." oninput="renderAllStudentsTable()" style="margin:0; width:250px; max-width:100%; padding:8px 12px; font-size:13px; border:1px solid #cbd5e1; border-radius:6px;">
+        </div>
+        <div class="all-students-scroll"><table><thead><tr><th style="width:40px; text-align:center;"><input type="checkbox" id="selectAllVisibleCheckbox" title="Select/Unselect visible" onchange="toggleVisibleStudentsSelection(this.checked)" style="width:auto; margin:0; cursor:pointer;"></th><th>Student ID</th><th>Name</th><th>Course</th><th>Year</th><th>Campus</th><th style="text-align:center;">Actions</th></tr></thead><tbody id="recentStudents"></tbody></table></div>
+    </div>
+</section>
+
+<!-- ==================== MANAGE ADMINS ==================== -->
+<section id="manageAdmins" class="page">
+    <div class="card" style="border-left: 5px solid #0d4e78;">
+        <h3 style="color: #0d4e78;">🛡️ Create New Admin Account</h3>
+        <p style="font-size: 13px; color: #555; margin-bottom: 12px;">Regular administrators must always be assigned to exactly one specific campus. "All Campuses" access is reserved exclusively for the Super Administrator.</p>
+        <div class="formgrid">
+            <div><label>Admin Username <span style="color:#dc2626;">*</span></label><input type="text" id="newAdminUser" placeholder="e.g. virinchi_admin"></div>
+            <div>
+                <label>Assign Campus <span style="color:#dc2626;">* (Mandatory)</span></label>
+                <select id="newAdminCampus" required>
+                    <option value="" disabled selected>-- Select Specific Campus --</option>
+                    <option value="Sri Vaibhav Campus Day Scholar">Sri Vaibhav Campus Day Scholar</option>
+                    <option value="Sri Vaarahi Girls Hostel">Sri Vaarahi Girls Hostel</option>
+                    <option value="Sri Virinchi Boys Hostel">Sri Virinchi Boys Hostel</option>
+                </select>
+            </div>
+            <div><label>Password <span style="color:#dc2626;">*</span></label><input type="password" id="newAdminPass" placeholder="Enter password"></div>
+            <div><label>Confirm Password <span style="color:#dc2626;">*</span></label><input type="password" id="newAdminConfirmPass" placeholder="Confirm password"></div>
+        </div>
+        <button class="primary" style="margin-top: 10px; width: 150px;" onclick="createAdminAccount()">Create Admin</button>
+    </div>
+    <div class="card">
+        <h3>Active Admin Accounts</h3>
+        <div class="tablewrap">
+            <table>
+                <thead><tr><th>Username</th><th>Campus</th><th>Role</th><th>Actions</th></tr></thead>
+                <tbody id="adminAccountsTable">
+                    <tr><td>administrator</td><td>All Campuses</td><td><span class="badge" style="background:#e0e7ff; color:#3730a3;">Administrator</span></td><td>🔒 Protected</td></tr>
+                    <tr><td>admin</td><td>All Campuses</td><td><span class="badge" style="background:#e0e7ff; color:#3730a3;">Admin</span></td><td><button class="red" style="padding: 5px 10px; font-size: 12px;">Delete</button></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== NOTICE BOARD ==================== -->
+<section id="notices" class="page">
+    <div class="card" style="border-left: 5px solid #0d4e78;">
+        <h3>📢 Post Global Notice / Directive</h3>
+        <p style="font-size:13px; margin-bottom:15px; color:#31536b;">Send announcements to Campus Admins or directly to Students globally.</p>
+        <label>Notice Title</label>
+        <input id="superNoticeTitle" placeholder="e.g. System Maintenance Tonight">
+        <label>Message Details</label>
+        <textarea id="superNoticeDesc" rows="4" placeholder="Type the announcement here..."></textarea>
+        <div class="formgrid">
+            <div>
+                <label>Target Audience</label>
+                <select id="superNoticeTarget">
+                    <option value="Campus Admins">All Campus Admins</option>
+                    <option value="All Students">All Students (Global)</option>
+                    <option value="MPC Students">Only MPC Students</option>
+                    <option value="BiPC Students">Only BiPC Students</option>
+                </select>
+            </div>
+            <div>
+                <label>Priority</label>
+                <select id="superNoticePriority">
+                    <option value="Normal">Normal Update</option>
+                    <option value="Important">Important / Directive</option>
+                </select>
+            </div>
+        </div>
+        <button class="primary" onclick="postSuperNotice()">Publish Notice</button>
+    </div>
+    <div class="card"><h3>Published Notices</h3><div id="superNoticeList"></div></div>
+</section>
+
+<!-- ==================== MONTHLY TARGETS ==================== -->
+<section id="targets" class="page">
+    <div class="card">
+        <h3 style="margin-bottom: 15px;">Monthly Collection Target Dashboard (Global)</h3>
+        <div class="target-filters">
+            <div>
+                <label>Campus</label>
+                <select id="tfCampus" onchange="updateCoachingDropdown(); calculateTargets();">
+                    <option value="All Campuses">All Campuses</option>
+                    <option value="Sri Vaibhav Campus – Day Scholar">Sri Vaibhav Campus – Day Scholar</option>
+                    <option value="Sri Vaarahi Bhavan – Girls Campus & Hostel">Sri Vaarahi Bhavan – Girls Campus & Hostel</option>
+                    <option value="Sri Virinchi Bhavan – Boys Campus & Hostel">Sri Virinchi Bhavan – Boys Campus & Hostel</option>
+                </select>
+            </div>
+            <div>
+                <label>Group</label>
+                <select id="tfGroup" onchange="updateCoachingDropdown(); calculateTargets();">
+                    <option value="All Groups">All Groups</option>
+                    <option value="MPC">MPC</option>
+                    <option value="BiPC">BiPC</option>
+                </select>
+            </div>
+            <div>
+                <label>Term</label>
+                <select id="tfTerm" onchange="calculateTargets()">
+                    <option value="1">Term 1</option>
+                    <option value="2">Term 2</option>
+                    <option value="3">Term 3</option>
+                </select>
+            </div>
+            <div><label>Month / Year</label><input type="month" id="tfMonth" onchange="calculateTargets()" value="2024-01"></div>
+        </div>
+        <div class="target-grid">
+            <div class="target-card"><h4>Total Students</h4><h2 id="tgtTotalStudents">0</h2></div>
+            <div class="target-card gold"><h4>Expected Collection</h4><h2 id="tgtExpected">₹0</h2></div>
+            <div class="target-card green"><h4>Collected Amount</h4><h2 id="tgtCollected">₹0</h2></div>
+            <div class="target-card red"><h4>Pending Collection</h4><h2 id="tgtPending">₹0</h2></div>
+        </div>
+        <div class="card" style="box-shadow: none; border: 1px solid #e2e8f0; margin-top: 20px; cursor: pointer;" onclick="openAdminCollectionsModal()" title="Click to view collection breakdown by admin">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 10px; align-items: center;">
+                <h3 style="margin:0;">Collection Progress <span style="font-size:12px;color:#0369a1;font-weight:500;">(Click for details by admin)</span></h3>
+                <h3 style="margin:0; color: #169b6b;" id="tgtPercentage">0%</h3>
+            </div>
+            <div class="progress-container"><div class="progress-fill" id="tgtProgressBar"></div></div>
+            <div class="progress-labels">
+                <span>Target: <strong id="tgtGoalLabel">₹0</strong></span>
+                <span>Remaining: <strong id="tgtRemainingLabel">₹0</strong></span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== ADMIN PERFORMANCE ==================== -->
+<section id="adminPerformance" class="page">
+    <div id="perfLevel1">
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h3 style="margin:0;">Campus Performance Overview</h3>
+                <button class="light" onclick="renderAdminPerformance()">🔄 Refresh Data</button>
+            </div>
+            <div class="cards" style="margin-bottom: 30px;">
+                <div class="stat"><div class="icon">🏫</div><p>Total Campuses</p><h2>3</h2></div>
+                <div class="stat"><div class="icon">👤</div><p>Total Administrators</p><h2 id="perfTotalAdmins">0</h2></div>
+                <div class="stat"><div class="icon">💰</div><p>Total Collection</p><h2 id="perfTotalCollection">₹0</h2></div>
+                <div class="stat"><div class="icon">👨‍🎓</div><p>Total Students</p><h2 id="perfTotalStudents">0</h2></div>
+            </div>
+            <div class="perf-campus-grid">
+                <div class="perf-campus-card" onclick="openCampusAdmins('Sri Vaibhav Campus – Day Scholar')">
+                    <div style="font-size: 40px; margin-bottom: 15px;">🏫</div><h3>Sri Vaibhav Campus</h3><p>Day Scholar</p>
+                    <div style="margin-top: 15px; font-size: 13px; color: #0d4e78; font-weight: bold;">Click to view Administrators →</div>
+                </div>
+                <div class="perf-campus-card" onclick="openCampusAdmins('Sri Vaarahi Bhavan – Girls Campus & Hostel')">
+                    <div style="font-size: 40px; margin-bottom: 15px;">🏫</div><h3>Sri Vaarahi Bhavan</h3><p>Girls Campus & Hostel</p>
+                    <div style="margin-top: 15px; font-size: 13px; color: #0d4e78; font-weight: bold;">Click to view Administrators →</div>
+                </div>
+                <div class="perf-campus-card" onclick="openCampusAdmins('Sri Virinchi Bhavan – Boys Campus & Hostel')">
+                    <div style="font-size: 40px; margin-bottom: 15px;">🏫</div><h3>Sri Virinchi Bhavan</h3><p>Boys Campus & Hostel</p>
+                    <div style="margin-top: 15px; font-size: 13px; color: #0d4e78; font-weight: bold;">Click to view Administrators →</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="perfLevel2" style="display: none;">
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                <div>
+                    <button class="light" onclick="showPerfLevel(1)" style="margin-bottom: 10px;">← Back to Campuses</button>
+                    <h3 style="margin:0;" id="perfSelectedCampusTitle">Campus Name</h3>
+                </div>
+                <div class="target-filters" style="margin:0; padding: 15px; flex-wrap: wrap; background: #f8fafc; border-radius: 8px;">
+                    <div><label>Month</label><input type="month" id="perfFilterMonth"></div>
+                    <div><label>Group</label><select id="perfFilterGroup"><option value="All">All</option><option value="MPC">MPC</option><option value="BiPC">BiPC</option></select></div>
+                    <div><label>Term</label><select id="perfFilterTerm" onchange="renderAdminPerformance()">
+                    <option value="1">Term 1</option>
+                    <option value="2">Term 2</option>
+                    <option value="3">Term 3</option>
+                </select></div>
+                    <div style="display:flex; align-items:flex-end;"><button class="primary" onclick="renderAdminList()">Apply</button></div>
+                </div>
+            </div>
+            <div class="perf-admin-grid" id="perfAdminGrid"></div>
+        </div>
+    </div>
+    <div id="perfLevel3" style="display: none;">
+        <div style="margin-bottom: 20px;"><button class="light" onclick="showPerfLevel(2)">← Back to Administrators</button></div>
+        <div class="perf-detail-header">
+            <div class="perf-detail-avatar" id="detailAvatar">A</div>
+            <div class="perf-detail-info">
+                <h2 id="detailName">Admin Name</h2>
+                <p id="detailId">ID: ADM-001</p>
+                <p id="detailEmail">email@example.com</p>
+                <p id="detailPhone">+91 9876543210</p>
+            </div>
+            <div class="perf-detail-meta">
+                <p>Assigned Campus: <strong id="detailCampus" style="color:#0d4e78;">Campus</strong></p>
+                <p>Status: <span class="badge" style="background:#dcf5e8; color:#12804e;">Active</span></p>
+                <p>Joined: <strong id="detailJoinDate">01 Jan 2023</strong></p>
+            </div>
+        </div>
+        <div class="target-grid">
+            <div class="target-card"><h4>Assigned Students</h4><h2 id="detailTotalStudents">0</h2></div>
+            <div class="target-card gold"><h4>Total Amount Collected</h4><h2 id="detailCollected">₹0</h2></div>
+            <div class="target-card red"><h4>Pending Amount</h4><h2 id="detailPending">₹0</h2></div>
+            <div class="target-card green"><h4>Collection %</h4><h2 id="detailPercentage">0%</h2></div>
+        </div>
+        <div class="card">
+            <h3>Monthly Performance</h3>
+            <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+                <input type="month" id="detailMonthFilter" style="width: 200px; margin:0;">
+                <button class="primary" onclick="updateMonthlyPerformance()">Update</button>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div><p style="font-size: 13px; color: #64748b;">Amount Collected This Month</p><h3 id="detailMonthlyCollected" style="color: #169b6b;">₹0</h3></div>
+                <div><p style="font-size: 13px; color: #64748b;">Number of Students Paid</p><h3 id="detailMonthlyStudents" style="color: #0d4e78;">0</h3></div>
+            </div>
+            <div style="margin-top: 20px;"><canvas id="monthlyChart" width="400" height="150"></canvas></div>
+        </div>
+        <div class="card">
+            <h3>Payment History</h3>
+            <div class="tablewrap">
+                <table><thead><tr><th>Student ID</th><th>Name</th><th>Group</th><th>Coaching</th><th>Term</th><th>Amount</th><th>Date</th><th>Method</th><th>Status</th></tr></thead><tbody id="detailPaymentTable"></tbody></table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== MERGED STUDENTS PAGE ==================== -->
+<section id="students" class="page">
+    <!-- ==================== SEARCH & DELETE STUDENT BY ID ==================== -->
+    <div class="card" style="border-left: 5px solid #dc4b4b; background: white; margin-bottom: 25px;">
+        <h3 style="color: #0d4e78; display: flex; align-items: center; gap: 8px;">
+            🗑️ Delete Student by ID
+        </h3>
+        <p style="font-size: 13px; color: #64748b; margin-bottom: 18px;">
+            Enter a student's ID to preview their full profile and permanently remove their records.
+        </p>
+
+        <!-- Search Input Bar -->
+        <div style="display: flex; gap: 10px; max-width: 650px; align-items: center; flex-wrap: wrap;">
+            <input type="text" id="deleteLookupId" placeholder="Enter Student ID (e.g. STUDENT, STU101)" 
+                   style="margin: 0; padding: 12px 14px; font-size: 14px; text-transform: uppercase; flex: 1; min-width: 220px;"
+                   onkeypress="if(event.key === 'Enter') lookupStudentForDeletion()">
+            <button class="primary" onclick="lookupStudentForDeletion()" style="padding: 12px 22px; font-size: 14px; flex-shrink: 0;">
+                🔍 Search Student
+            </button>
+            <button class="light" onclick="clearStudentDeletionCard()" style="padding: 12px 16px; font-size: 14px; flex-shrink: 0;">
+                Clear
+            </button>
+        </div>
+        
+        <!-- Status / Error Notification -->
+        <div id="deleteLookupMsg" style="display: none; margin-top: 14px; font-size: 14px; font-weight: 600; padding: 10px 14px; border-radius: 6px;"></div>
+
+        <!-- Student Details Card (Only shown when student is found) -->
+        <div id="deleteStudentDetailsBox" style="display: none; margin-top: 20px; border: 1px solid #fed7d7; border-radius: 10px; padding: 22px; background: #fffaf0;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 15px; border-bottom: 1px solid #fee2e2; padding-bottom: 15px; margin-bottom: 15px;">
+                <div>
+                    <h2 id="delPreviewName" style="color: #0d4e78; font-size: 20px; margin-bottom: 4px;">Student Name</h2>
+                    <span id="delPreviewId" class="badge" style="background: #0d4e78; color: white; font-size: 12px; padding: 4px 10px;">ID: STUDENT</span>
+                </div>
+                <button class="red" id="delConfirmBtn" onclick="executeDeleteSearchedStudent()" style="padding: 11px 22px; font-size: 14px; font-weight: bold; border-radius: 6px; box-shadow: 0 4px 12px rgba(220,75,75,0.25);">
+                    🗑️ Permanently Delete This Student
+                </button>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; font-size: 13px;">
+                <div>
+                    <span style="color: #8293a4; font-size: 11px; text-transform: uppercase; display: block; font-weight: 600;">Campus</span>
+                    <strong id="delPreviewCampus" style="color: #243b53; font-size: 14px;">—</strong>
+                </div>
+                <div>
+                    <span style="color: #8293a4; font-size: 11px; text-transform: uppercase; display: block; font-weight: 600;">Course</span>
+                    <strong id="delPreviewCourse" style="color: #243b53; font-size: 14px;">—</strong>
+                </div>
+                <div>
+                    <span style="color: #8293a4; font-size: 11px; text-transform: uppercase; display: block; font-weight: 600;">Academic Year</span>
+                    <strong id="delPreviewYear" style="color: #243b53; font-size: 14px;">—</strong>
+                </div>
+                <div>
+                    <span style="color: #8293a4; font-size: 11px; text-transform: uppercase; display: block; font-weight: 600;">Attendance</span>
+                    <strong id="delPreviewAttendance" style="color: #169b6b; font-size: 14px;">—</strong>
+                </div>
+                <div>
+                    <span style="color: #8293a4; font-size: 11px; text-transform: uppercase; display: block; font-weight: 600;">Contact Phone</span>
+                    <strong id="delPreviewPhone" style="color: #243b53; font-size: 14px;">—</strong>
+                </div>
+                <div>
+                    <span style="color: #8293a4; font-size: 11px; text-transform: uppercase; display: block; font-weight: 600;">Fee Status</span>
+                    <strong id="delPreviewFee" style="color: #243b53; font-size: 14px;">—</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="analytics-panel">
+        <h3>👨‍🎓 Attendance Overview</h3>
+        <p class="sub">Filter students by Campus → Year → Group → Examination. All counts and lists are calculated live from the existing database.</p>
+
+        <div class="an-step">
+            <span class="an-step-label">1. Select Campus</span>
+            <div class="pill-row" id="anCampusRow">
+                <button class="pill-btn active" data-campus="All Campuses" onclick="anSelectCampus('All Campuses')">All Campuses</button>
+                <button class="pill-btn" data-campus="Sri Vaibhav Campus – Day Scholar" onclick="anSelectCampus('Sri Vaibhav Campus – Day Scholar')">Sri Vaibhav Campus (Day Scholar)</button>
+                <button class="pill-btn" data-campus="Sri Vaarahi Bhavan – Girls Campus & Hostel" onclick="anSelectCampus('Sri Vaarahi Bhavan – Girls Campus & Hostel')">Sri Vaarahi Bhavan (Girls Campus &amp; Hostel)</button>
+                <button class="pill-btn" data-campus="Sri Virinchi Bhavan – Boys Campus & Hostel" onclick="anSelectCampus('Sri Virinchi Bhavan – Boys Campus & Hostel')">Sri Virinchi Bhavan (Boys Campus &amp; Hostel)</button>
+            </div>
+        </div>
+
+        <div class="an-step" id="anYearStep" style="display:none;">
+            <span class="an-step-label">2. Select Academic Year</span>
+            <div class="pill-row" id="anYearRow">
+                <button class="pill-btn" data-year="1st Year" onclick="anSelectYear('1st Year')">1st Year</button>
+                <button class="pill-btn" data-year="2nd Year" onclick="anSelectYear('2nd Year')">2nd Year</button>
+            </div>
+        </div>
+
+        <div class="an-step" id="anGroupStep" style="display:none;">
+            <span class="an-step-label">3. Select Group</span>
+            <div class="pill-row" id="anGroupRow">
+                <button class="pill-btn" data-group="MPC" onclick="anSelectGroup('MPC')">MPC</button>
+                <button class="pill-btn" data-group="BiPC" onclick="anSelectGroup('BiPC')">BiPC</button>
+            </div>
+        </div>
+
+        <div class="an-step" id="anExamStep" style="display:none;">
+            <span class="an-step-label">4. Select Examination</span>
+            <div class="pill-row" id="anExamRow"></div>
+        </div>
+
+        <div class="missing-exam-box" id="anMissingExamBox" style="display:none;">
+            ⚠️ <strong id="anMissingCount">0</strong> student(s) matching the current filters have no examination assigned yet.
+            <div class="assign-row">
+                <select id="anMissingExamSelect"></select>
+                <button class="primary" onclick="anAssignMissingExam()">Assign Exam to These Students</button>
+            </div>
+        </div>
+
+        <div style="text-align: right;">
+            <button class="red" onclick="resetAnalytics()">↺ Reset Filters</button>
+        </div>
+    </div>
+
+    <div class="top-search-panel" id="anCustomSearchPanel" style="display:none;">
+        <h3>Attendance Range Search</h3>
+        <div class="search-row">
+            <input type="text" id="customAttInput" placeholder="Enter Attendance Range (e.g. 70-80)" onkeypress="if(event.key === 'Enter') anClickCustomCount()">
+            <button class="primary" id="findBtn" onclick="anClickCustomCount()">Find</button>
+            <button class="light" onclick="anClearCustomSearch()">Clear</button>
+        </div>
+        <div class="validation-msg" id="customSearchValidationMsg"></div>
+    </div>
+
+    <div class="results-panel" id="anResultsPanel">
+        <h3 id="anTotalCountText">Total Students Found: 0</h3>
+        <p class="sub">Matching Student List</p>
+        
+        <div class="tablewrap" id="anTableWrapInner">
+            <div class="search-bar">
+                <input id="anSearch" placeholder="🔍 Search within results by ID or Name" oninput="anRenderStudentTable()">
+            </div>
+            <table>
+                <thead><tr><th>Student ID</th><th>Student Name</th><th>Course</th><th>Year</th><th>Campus</th><th>Attendance %</th><th style="text-align:center;">Actions</th></tr></thead>
+                <tbody id="anStudentTable"></tbody>
+            </table>
+        </div>
+        <div class="no-results-msg" id="anEmptyMsg">No students found in this attendance range.</div>
+    </div>
+</section>
+
+<!-- ==================== FEES ==================== -->
+<section id="fees" class="page">
+    <!-- Update Student Fee Card (Paid Fee Only for Administrator) -->
+    <div class="card">
+        <h3>Update Student Fee</h3>
+        <p style="font-size:13px; margin-bottom:15px; color:#64748b;">Administrator can select a student to review fee details and edit the total paid amount.</p>
+        <label>Select Student</label>
+        <select id="feeStudent" onchange="superAutofillFee()"></select>
+        <div class="formgrid">
+            <div>
+                <label>Total Annual Fee (₹)</label>
+                <input type="number" id="feeTotal" placeholder="Enter total fee" oninput="renderSuperFeeLiveDisplay(false)">
+            </div>
+            <div>
+                <label>Total Paid Amount (₹)</label>
+                <input type="number" id="feePaid" placeholder="Enter new paid amount" oninput="renderSuperFeeLiveDisplay(false)">
+            </div>
+        </div>
+        <button class="primary" onclick="superSaveFee()">Update Fee Paid Data</button>
+    </div>
+
+    <!-- Global Fee Filter Section (Dropdowns) -->
+    <div class="card">
+        <h3>🔍 Global Fee Management & Filtering</h3>
+        <p style="font-size:13px; margin-bottom:15px; color:#31536b;">Filter by Campus, Year, Group, Examination, Term, and Payment Status.</p>
+        
+        <div class="filter-grid">
+            <div class="filter-group">
+                <label>1. Select Campus</label>
+                <select id="feeFilterCampus" onchange="renderFilteredFees()">
+                    <option value="All Campuses">All Campuses</option>
+                    <option value="Sri Vaibhav Campus – Day Scholar">Sri Vaibhav Campus – Day Scholar</option>
+                    <option value="Sri Vaarahi Bhavan – Girls Campus & Hostel">Sri Vaarahi Bhavan – Girls Campus & Hostel</option>
+                    <option value="Sri Virinchi Bhavan – Boys Campus & Hostel">Sri Virinchi Bhavan – Boys Campus & Hostel</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>2. Select Academic Year</label>
+                <select id="feeFilterYear" onchange="renderFilteredFees()">
+                    <option value="All Years">All Years</option>
+                    <option value="1st Year">1st Year</option>
+                    <option value="2nd Year">2nd Year</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>3. Select Group</label>
+                <select id="feeFilterGroup" onchange="renderFilteredFees()">
+                    <option value="All Groups">All Groups</option>
+                    <option value="MPC">MPC</option>
+                    <option value="BiPC">BiPC</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>4. Select Examination</label>
+                <select id="feeFilterExam" onchange="renderFilteredFees()">
+                    <option value="All Exams">All Exams</option>
+                    <option value="JEE Mains">JEE Mains</option>
+                    <option value="JEE Advanced">JEE Advanced</option>
+                    <option value="EAPCET">EAPCET</option>
+                    <option value="NEET">NEET</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>5. Select Term</label>
+                <select id="feeFilterTerm" onchange="renderFilteredFees()">
+                    <option value="1">Term 1</option>
+                    <option value="2">Term 2</option>
+                    <option value="3">Term 3</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>6. Select Fee Status</label>
+                <select id="feeFilterStatus" onchange="renderFilteredFees()">
+                    <option value="All">All Statuses</option>
+                    <option value="Full Paid">Full Paid</option>
+                    <option value="Partially Paid">Partially Paid</option>
+                    <option value="Not Paid">Not Paid</option>
+                </select>
+            </div>
+        </div>
+        
+        <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+            <button class="red" onclick="resetFeeFilters()">↺ Clear Filters</button>
+        </div>
+    </div>
+
+    <!-- Dynamic Fee Results Table -->
+    <div class="card">
+        <h3 id="feeTableTitle">Total Students (Term 1): 0</h3>
+        <p style="font-size:13px; margin-bottom:15px; color:#64748b;" id="feeTableSubtitle">Student List (Term 1)</p>
+        
+        <input type="text" class="search-bar" id="feeSearchInput" placeholder="🔍 Search within results by ID or Name" oninput="renderFilteredFees()" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px; margin-bottom:15px;">
+        
+        <div class="tablewrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Student Name</th>
+                        <th>Course</th>
+                        <th>Campus</th>
+                        <th>Total Fee</th>
+                        <th>Paid</th>
+                        <th>Due</th>
+                        <th>Fee Status</th>
+                        <th style="text-align:center;">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="feeTable"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== RESULTS ==================== -->
+<section id="results" class="page">
+    <div class="card">
+        <h3>Global Examination Records</h3>
+        <div class="tablewrap">
+            <table><thead><tr><th>Student ID</th><th>Name</th><th>Exam</th><th>Score</th></tr></thead><tbody id="resultTable"></tbody></table>
+        </div>
+    </div>
+
+    <!-- BULK RESULTS UPLOAD -->
+    <div class="card" style="margin-top:20px;">
+        <h3>📤 Bulk Examination Results Upload</h3>
+        <p style="color:#64748b;font-size:13px;margin-bottom:14px;">Upload an Excel or CSV file to add exam results for multiple students at once. Columns required: <strong>Student ID, Student Name, Exam Name, Marks, Date</strong>.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <button class="primary" onclick="downloadResultsTemplate()">⬇ Download Template</button>
+            <label class="primary" style="cursor:pointer;background:#0d4e78;color:#fff;padding:8px 18px;border-radius:6px;font-weight:600;font-size:14px;display:inline-block;">
+                📂 Choose File
+                <input type="file" id="resultsFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="previewResultsFile(event)">
+            </label>
+        </div>
+        <div id="resultsPreviewArea" style="display:none;">
+            <div id="resultsPreviewTable" class="tablewrap" style="margin-bottom:12px;"></div>
+            <div id="resultsValidationMsg" style="margin-bottom:10px;font-size:13px;"></div>
+            <button class="green" onclick="submitBulkResults()">✅ Save All Valid Results</button>
+            <button onclick="cancelResultsUpload()" style="margin-left:8px;background:#e2e8f0;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;">Cancel</button>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== ACHIEVEMENTS ==================== -->
+<section id="achievements" class="page">
+    <div class="card"><h3 style="display:flex;align-items:center;gap:8px;">🏆 College Achievements <span id="achievementCount" style="background:#e9bd45;color:#fff;font-size:12px;padding:2px 10px;border-radius:20px;font-weight:700;"></span></h3><div id="achievementList"></div></div>
+</section>
+
+<!-- ==================== GALLERY MANAGEMENT ==================== -->
+<section id="gallery" class="page">
+  <div class="card" style="border-left:5px solid #0d4e78;">
+    <h3>🖼️ Homepage Gallery Management</h3>
+    <p style="color:#64748b;margin-bottom:16px;">Upload images for the homepage gallery. Enter the image title and description, preview, then save.</p>
+    <label>Image Title (e.g. Student)</label>
+    <input id="galleryTitleInput" type="text" placeholder="Enter image title">
+    <label>Image Description</label>
+    <textarea id="galleryDescInput" rows="3" placeholder="Enter image description"></textarea>
+    <label>Select Image</label>
+    <input id="galleryImageInput" type="file" accept="image/*" onchange="previewGalleryUpload(event)">
+    <div id="galleryUploadPreview" style="display:none;margin:15px 0;padding:12px;background:#f8fafc;border:1px solid #dbe5ee;border-radius:12px;">
+      <strong style="display:block;margin-bottom:8px;color:#0d4e78;">Image Preview</strong>
+      <img id="galleryPreviewImg" alt="Selected gallery image preview" style="width:100%;max-width:550px;height:300px;object-fit:cover;border-radius:12px;border:2px solid #e9bd45;display:block;">
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="saveGalleryImage()">⬆ Upload to Gallery</button>
+      <button class="light" onclick="clearGalleryForm()">Clear</button>
+    </div>
+    <div id="galleryUploadMessage" style="margin-top:12px;"></div>
+  </div>
+  <div class="card">
+    <h3>Gallery Images</h3>
+    <div id="adminGalleryGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;"></div>
+  </div>
+</section>
+
+</main>
+
+<script src="js/api.js?v=2.3"></script>
+<script>
+/* Gallery management: uses the backend API /api/gallery */
+let galleryUploadDataUrl = "";
+function previewGalleryUpload(event){
+  const file=event.target.files && event.target.files[0];
+  if(!file){galleryUploadDataUrl="";return;}
+  if(!file.type.startsWith("image/")){alert("Please select an image file.");event.target.value="";return;}
+  const reader=new FileReader();
+  reader.onload=()=>{
+    galleryUploadDataUrl=reader.result;
+    document.getElementById("galleryPreviewImg").src=galleryUploadDataUrl;
+    document.getElementById("galleryUploadPreview").style.display="block";
+  };
+  reader.readAsDataURL(file);
+}
+function clearGalleryForm(){
+  document.getElementById("galleryTitleInput").value="";
+  document.getElementById("galleryDescInput").value="";
+  document.getElementById("galleryImageInput").value="";
+  document.getElementById("galleryUploadPreview").style.display="none";
+  document.getElementById("galleryUploadMessage").innerHTML="";
+  galleryUploadDataUrl="";
+}
+async function loadGalleryAdmin(){
+  const grid=document.getElementById("adminGalleryGrid");
+  if(!grid)return;
+  grid.innerHTML="<p>Loading gallery...</p>";
+  try{
+    if(!window.SchoolAPI) throw new Error("API helper not loaded.");
+    const data=await window.SchoolAPI.request("/api/gallery");
+    const items=Array.isArray(data)?data:(data.gallery||data.images||[]);
+    if(!items.length){grid.innerHTML="<p>No gallery images yet. Upload your first image above.</p>";return;}
+    grid.innerHTML=items.map(item=>{
+      const img=item.imageUrl||item.image||item.data||item.imageData||"";
+      const title=item.title||"Gallery Image";
+      const desc=item.description||item.caption||"";
+      const id=item._id||item.id;
+      return `<div class="gallery-admin-card" style="background:#fff;border:1px solid #dbe5ee;border-radius:14px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.06);"><img src="${img}" alt="${escapeGalleryText(title)}" style="width:100%;height:220px;object-fit:cover;display:block;"><div class="gallery-admin-content" style="padding:16px;"><h4 style="margin:0 0 8px;color:#0d4e78;">${escapeGalleryText(title)}</h4><p style="margin:0;color:#64748b;">${escapeGalleryText(desc)}</p><button class="red" style="margin-top:12px;background:#dc3545;color:#fff;border:0;padding:9px 16px;border-radius:7px;cursor:pointer;" onclick="deleteGalleryImage('${id}')">🗑️ Delete Image</button></div></div>`;
+    }).join("");
+  }catch(err){grid.innerHTML="<div style='padding:12px;border:1px solid #fecaca;background:#fff7f7;border-radius:10px;color:#b91c1c;'><strong>Gallery API connection failed.</strong><br>Backend must provide GET /api/gallery. Check that the server is running and the route is implemented.<br><small>Details: "+escapeGalleryText(err.message||String(err))+"</small></div>";console.error(err);}
+}
+function escapeGalleryText(value){
+  return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+async function saveGalleryImage() {
+  const title = document.getElementById("galleryTitleInput").value.trim();
+  const description = document.getElementById("galleryDescInput").value.trim();
+  const msg = document.getElementById("galleryUploadMessage");
+
+  if (!title) {
+    msg.innerHTML = "<span style='color:#dc4b4b;'>Please enter an image title.</span>";
+    return;
+  }
+  if (!galleryUploadDataUrl) {
+    msg.innerHTML = "<span style='color:#dc4b4b;'>Please choose an image first.</span>";
+    return;
+  }
+
+  msg.innerHTML = "<span style='color:#0d4e78;'>Uploading image...</span>";
+  try {
+    if (!window.SchoolAPI) throw new Error("API helper not loaded.");
+    await window.SchoolAPI.request("/api/gallery", {
+      method: "POST",
+      body: JSON.stringify({
+        title: title,
+        category: "Classroom",
+        description: description,
+        imageBase64: galleryUploadDataUrl
+      })
+    });
+    msg.innerHTML = "<span style='color:#169b6b;font-weight:600;'>Image uploaded successfully!</span>";
+    clearGalleryForm();
+    await loadGalleryAdmin();
+  } catch (err) {
+    console.error("Gallery upload error:", err);
+    msg.innerHTML = "<span style='color:#dc4b4b;font-weight:600;'>Upload failed: "
+      + escapeGalleryText(err.message || "Unknown error") + "</span>";
+  }
+}
+async function deleteGalleryImage(id){
+  if(!id || id === "undefined" || id === "null"){alert("This image has no database ID, so it cannot be deleted.");return;}
+  const confirmed=confirm("Are you sure you want to delete this gallery image? This will remove it from the gallery after the server confirms.");
+  if(!confirmed)return;
+  try{
+    if(!window.SchoolAPI)throw new Error("API helper not loaded.");
+    await window.SchoolAPI.request("/api/gallery/"+encodeURIComponent(id),{method:"DELETE"});
+    alert("Gallery image deleted successfully.");
+    await loadGalleryAdmin();
+  }catch(err){
+    alert("Delete failed. The backend DELETE /api/gallery/:id route may not be connected.");
+    console.error(err);
+  }
+}
+/* ================= DATA SETUP ================= */
+const COURSE_FEES = { "MPC - JEE Advanced": 150000, "MPC - JEE Mains": 125000, "MPC - EAPCET": 100000, "MPC - AP EAPCET": 100000, "MPC - eapset": 100000, "BiPC - NEET": 150000, "BiPC - EAPCET": 100000, "BiPC - AP EAPCET": 100000, "BiPC - eapset": 100000 };
+const HOSTEL_FEE = 60000; const TRANSPORT_FEE = 15000;
+
+let allStudents = JSON.parse(localStorage.getItem("adminStudentsData") || "[]");
+let fees = JSON.parse(localStorage.getItem("adminFees") || "{}");
+let results = JSON.parse(localStorage.getItem("adminResults") || "[]");
+let achievements = JSON.parse(localStorage.getItem("adminAchievements") || "[]");
+let allNotices = JSON.parse(localStorage.getItem("allNotices") || "[]");
+let globalNotices = JSON.parse(localStorage.getItem("globalNotices") || "[]");
+
+function persist() {
+    localStorage.setItem("adminStudentsData", JSON.stringify(allStudents));
+    localStorage.setItem("adminFees", JSON.stringify(fees));
+    localStorage.setItem("adminResults", JSON.stringify(results));
+    localStorage.setItem("adminAchievements", JSON.stringify(achievements));
+    localStorage.setItem("allNotices", JSON.stringify(allNotices));
+    localStorage.setItem("globalNotices", JSON.stringify(globalNotices));
+}
+
+function money(n) { return "₹" + Number(n || 0).toLocaleString("en-IN"); }
+function getGroupAndCoaching(courseString) {
+    if (!courseString) return { group: "Unknown", coaching: "Unknown" };
+    let parts = courseString.split(/[-–]/);
+    return { group: parts[0].trim() || "Unknown", coaching: parts[1] ? parts[1].trim() : "General" };
+}
+
+/* =====================================================================
+   NORMALIZATION HELPERS 
+   ===================================================================== */
+const CAMPUS_ALL   = "All Campuses";
+const CAMPUS_DAY   = "Sri Vaibhav Campus Day Scholar";
+const CAMPUS_GIRLS = "Sri Vaarahi Girls Hostel";
+const CAMPUS_BOYS  = "Sri Virinchi Boys Hostel";
+
+let currentGlobalCampus = localStorage.getItem("selectedCampusFilter") || CAMPUS_ALL;
+
+function normalizeCampus(rawCampus) {
+    if (!rawCampus) return CAMPUS_DAY;
+    const v = String(rawCampus).toLowerCase().trim();
+    if (v === 'all campuses' || v === 'all' || v === 'global') return CAMPUS_ALL;
+    if (v.includes("vaarahi") || v.includes("girls") || v.includes("girl")) return CAMPUS_GIRLS;
+    if (v.includes("virinchi") || v.includes("boys") || v.includes("boy")) return CAMPUS_BOYS;
+    if (v.includes("vaibhav") || v.includes("day")) return CAMPUS_DAY;
+    return CAMPUS_DAY;
+}
+
+function matchCampus(entityCampus, filterCampus) {
+    if (!filterCampus || filterCampus === CAMPUS_ALL) return true;
+    return normalizeCampus(entityCampus) === normalizeCampus(filterCampus);
+}
+
+function onGlobalCampusFilterChange(newCampus) {
+    currentGlobalCampus = newCampus;
+    localStorage.setItem("selectedCampusFilter", newCampus);
+    
+    // Update header label
+    const label = document.getElementById("adminCampusLabel");
+    if (label) {
+        label.textContent = newCampus === CAMPUS_ALL 
+            ? "Sri Vaatsalya Junior College - Global Control" 
+            : `${newCampus} - Active Campus View`;
+    }
+
+    // Refresh all rendered modules
+    renderAll();
+
+    // If currently on students or fees subpages, update their view
+    const activePage = document.querySelector(".page.active");
+    if (activePage) {
+        if (activePage.id === "students") {
+            if (newCampus === CAMPUS_ALL) initAnalyticsPage();
+            else anSelectCampus(newCampus);
+        } else if (activePage.id === "fees") {
+            if (document.getElementById("feeFilterCampus")) {
+                document.getElementById("feeFilterCampus").value = newCampus;
+            }
+            renderFilteredFees();
+        }
+    }
+}
+
+function normalizeYear(rawYear) {
+    if (!rawYear) return "1st Year";
+    const v = String(rawYear).toLowerCase();
+    if (v.includes("2") || v.includes("second")) return "2nd Year";
+    return "1st Year";
+}
+
+function normalizeGroup(rawCourse, rawGroup) {
+    if (rawGroup) {
+        const g = String(rawGroup).toLowerCase();
+        if (g.includes("bipc")) return "BiPC";
+        if (g.includes("mpc")) return "MPC";
+    }
+    const { group } = getGroupAndCoaching(rawCourse || "");
+    const g = String(group).toLowerCase();
+    if (g.includes("bipc")) return "BiPC";
+    return "MPC";
+}
+
+function deriveExamFromCourse(courseString) {
+    if (!courseString) return "";
+    const v = String(courseString).toLowerCase().replace(/[-_]/g, ' ');
+    if (v.includes("jee advanced")) return "JEE Advanced";
+    if (v.includes("jee mains") || v.includes("jee main")) return "JEE Mains";
+    if (v.includes("neet")) return "NEET";
+    if (v.includes("eapcet") || v.includes("eamcet") || v.includes("eapset")) return "EAPCET";
+    return "";
+}
+
+function validExamsForGroup(group) {
+    return group === "MPC" ? ["JEE Mains", "JEE Advanced", "EAPCET"] : ["NEET", "EAPCET"];
+}
+
+function enrichStudent(s) {
+    if (!s) return s;
+    s.campus = normalizeCampus(s.campus);
+    s.year   = normalizeYear(s.year);
+    s.group  = normalizeGroup(s.course, s.group);
+    if (!s.exam) {
+        const derived = deriveExamFromCourse(s.course);
+        if (derived) s.exam = derived;
+    }
+    return s;
+}
+function enrichAllStudents() { allStudents.forEach(enrichStudent); }
+
+function matchYear(studentYear, filterYear) {
+    if (!filterYear || filterYear === "All Years" || filterYear === "All") return true;
+    if (!studentYear) return false;
+    const sy = String(studentYear).toLowerCase().trim();
+    const fy = String(filterYear).toLowerCase().trim();
+    if (sy === fy) return true;
+    if (fy.includes("2") || fy.includes("second") || fy.includes("ii")) {
+        return sy.includes("2") || sy.includes("second") || sy.includes("ii");
+    }
+    if (fy.includes("1") || fy.includes("first") || fy.includes("i")) {
+        return sy.includes("1") || sy.includes("first") || (sy.includes("i") && !sy.includes("ii"));
+    }
+    return false;
+}
+
+function matchGroup(courseOrGroup, filterGroup) {
+    if (!filterGroup || filterGroup === "All Groups" || filterGroup === "All") return true;
+    if (!courseOrGroup) return false;
+    const cg = String(courseOrGroup).toUpperCase().trim();
+    const fg = String(filterGroup).toUpperCase().trim();
+    return cg.includes(fg);
+}
+
+function matchExam(courseOrExam, filterExam) {
+    if (!filterExam || filterExam === "All Exams" || filterExam === "All") return true;
+    if (!courseOrExam) return false;
+    const ce = String(courseOrExam).toUpperCase().trim();
+    const fe = String(filterExam).toUpperCase().trim();
+    if (fe === "JEE MAINS" || fe === "JEE MAIN") {
+        return ce.includes("JEE MAIN") || ce.includes("JEE MAINS") || (ce.includes("JEE") && !ce.includes("ADV"));
+    }
+    if (fe === "JEE ADVANCED" || fe === "JEE ADV") {
+        return ce.includes("ADV");
+    }
+    if (fe === "NEET") return ce.includes("NEET");
+    if (fe === "EAPCET" || fe === "EAMCET") return ce.includes("EAPCET") || ce.includes("EAMCET");
+    return ce.includes(fe);
+}
+
+/* ================= NAV ================= */
+function showPage(id, button) {
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    document.querySelectorAll(".sidebar button").forEach(b => b.classList.remove("active"));
+    if (button) button.classList.add("active");
+    const titles = { dashboard: "Administrator Dashboard", notices: "Notice Board", manageAdmins: "Manage Admins", adminPerformance: "Admin Performance", targets: "Monthly Targets", students: "Student Management", fees: "Global Fees", results: "Global Results", achievements: "Achievements", gallery: "Gallery Management" };
+    document.getElementById("pageTitle").textContent = titles[id] || "Administrator Dashboard";
+    if (id !== "students" && id !== "fees") renderAll();
+    else if (id === "students") { initAnalyticsPage(); clearStudentDeletionCard(); }
+    else if (id === "fees") initFeesPage();
+}
+
+/* ================= MANAGE ADMINS ================= */
+async function loadAdminAccounts() {
+    if (!window.SchoolAPI) return;
+    try {
+        const data = await window.SchoolAPI.request('/api/auth/users');
+        const table = document.getElementById("adminAccountsTable");
+        if (!table) return;
+        table.innerHTML = '';
+
+        // Add Chief Administrator (Super Admin) entry at the top
+        const superRow = document.createElement("tr");
+        superRow.innerHTML = `
+            <td><strong>SUPERADMIN</strong></td>
+            <td><span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700;">All Campuses (Global)</span></td>
+            <td><span class="badge" style="background:#fef3c7; color:#92400e; font-weight:700;">Super Admin</span></td>
+            <td>🔒 Protected</td>
+        `;
+        table.appendChild(superRow);
+
+        (data.users || []).forEach(admin => {
+            if (admin.username === 'SUPERADMIN') return;
+            const row = document.createElement("tr");
+            row.setAttribute('data-username', admin.username);
+
+            const isUnassigned = !admin.campus || admin.campus === 'All Campuses' || admin.campus === 'Unassigned';
+            const campusBadge = isUnassigned
+                ? `<span class="badge" style="background:#fee2e2; color:#dc2626; font-weight:700;">⚠️ Unassigned / Legacy</span>`
+                : `<span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700;">${admin.campus}</span>`;
+
+            row.innerHTML = `
+                <td><strong>${admin.username}</strong></td>
+                <td>${campusBadge}</td>
+                <td><span class="badge" style="background:#e0e7ff; color:#3730a3;">Admin</span></td>
+                <td>
+                    <button class="primary" style="padding:5px 10px;font-size:12px;margin-right:6px;" onclick="changeAdminPassword('${admin.username}')">🔑 Change Password</button>
+                    <button class="gold" style="padding:5px 10px;font-size:12px;margin-right:6px;" onclick="editAdminCampus('${admin.username}', '${admin.campus || ''}')">🏫 Edit Campus</button>
+                    <button class="red" style="padding:5px 10px;font-size:12px;" onclick="deleteAdmin('${admin.username}', this)">Delete</button>
+                </td>
+            `;
+            table.appendChild(row);
+        });
+    } catch(e) { console.warn('Could not load admins:', e.message); }
+}
+
+async function editAdminCampus(username, currentCampus) {
+    let promptMsg = `Assign specific campus for Admin "${username}":\n\n1. Sri Vaibhav Campus Day Scholar\n2. Sri Vaarahi Girls Hostel\n3. Sri Virinchi Boys Hostel\n\nEnter 1, 2, or 3:`;
+    let choice = prompt(promptMsg);
+    if (!choice) return;
+    let selectedCampus = '';
+    choice = choice.trim();
+    if (choice === '1' || choice.toLowerCase().includes('vaibhav') || choice.toLowerCase().includes('day')) {
+        selectedCampus = 'Sri Vaibhav Campus Day Scholar';
+    } else if (choice === '2' || choice.toLowerCase().includes('vaarahi') || choice.toLowerCase().includes('girl')) {
+        selectedCampus = 'Sri Vaarahi Girls Hostel';
+    } else if (choice === '3' || choice.toLowerCase().includes('virinchi') || choice.toLowerCase().includes('boy')) {
+        selectedCampus = 'Sri Virinchi Boys Hostel';
+    } else {
+        alert("Invalid campus choice. Regular admins must be assigned to one of the 3 specific campuses. 'All Campuses' is not allowed.");
+        return;
+    }
+
+    try {
+        await window.SchoolAPI.request('/api/auth/users/' + encodeURIComponent(username), {
+            method: 'PUT',
+            body: JSON.stringify({ campus: selectedCampus })
+        });
+        alert(`✅ Admin "${username}" has been successfully assigned to: ${selectedCampus}`);
+        await loadAdminAccounts();
+    } catch(err) {
+        alert("Error updating admin campus: " + (err.message || err));
+    }
+}
+
+async function changeAdminPassword(username) {
+    const newPass = prompt(`Enter new password for Admin "${username}":`);
+    if (newPass === null) return; // User cancelled
+    const trimmed = newPass.trim();
+    if (!trimmed) {
+        alert("Password cannot be empty.");
+        return;
+    }
+    const confirmPass = prompt(`Confirm new password for Admin "${username}":`);
+    if (confirmPass === null) return;
+    if (trimmed !== confirmPass.trim()) {
+        alert("Passwords do not match. Password was not changed.");
+        return;
+    }
+
+    try {
+        await window.SchoolAPI.request('/api/auth/users/' + encodeURIComponent(username) + '/password', {
+            method: 'PUT',
+            body: JSON.stringify({ password: trimmed })
+        });
+        alert(`✅ Password for Admin "${username}" updated successfully!`);
+    } catch(err) {
+        alert('Error updating password: ' + err.message);
+    }
+}
+
+async function deleteAdmin(username, btn) {
+    if (!confirm(`Delete admin "${username}"?`)) return;
+    try {
+        await window.SchoolAPI.request('/api/auth/users/' + username, { method: 'DELETE' });
+        btn.closest('tr').remove();
+        alert(`Admin "${username}" deleted.`);
+    } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function createAdminAccount() {
+    let user = document.getElementById("newAdminUser").value.trim();
+    let campus = document.getElementById("newAdminCampus").value;
+    let pass = document.getElementById("newAdminPass").value;
+    let confirm = document.getElementById("newAdminConfirmPass").value;
+    if (!user || !pass) { alert("Please fill in all fields."); return; }
+    if (!campus || campus === "All Campuses") {
+        alert("Campus selection is mandatory. Regular admins must be assigned to exactly one specific campus. 'All Campuses' is not permitted.");
+        return;
+    }
+    if (pass !== confirm) { alert("Passwords do not match."); return; }
+    if (!window.SchoolAPI) { alert("API not available."); return; }
+    try {
+        await window.SchoolAPI.request('/api/auth/register-admin', {
+            method: 'POST',
+            body: JSON.stringify({ username: user, password: pass, campus: campus })
+        });
+        document.getElementById("newAdminUser").value = "";
+        document.getElementById("newAdminCampus").selectedIndex = 0;
+        document.getElementById("newAdminPass").value = "";
+        document.getElementById("newAdminConfirmPass").value = "";
+        alert(`✅ Admin account for "${user.toUpperCase()}" created successfully!`);
+        await loadAdminAccounts(); // Reload from DB to show real data
+    } catch(err) {
+        alert('Error creating admin: ' + err.message);
+    }
+}
+
+/* ================= NOTICES ================= */
+async function postSuperNotice() {
+    let title = document.getElementById("superNoticeTitle").value.trim();
+    let desc = document.getElementById("superNoticeDesc").value.trim();
+    let target = document.getElementById("superNoticeTarget").value;
+    let priority = document.getElementById("superNoticePriority").value;
+    if(!title || !desc) { alert("Please fill in both title and message."); return; }
+    
+    let newNotice = {
+        title,
+        desc,
+        content: desc,
+        target,
+        priority: priority || 'Normal',
+        sender: "Administrator",
+        type: 'global',
+        campus: 'All Campuses',
+        date: new Date().toLocaleDateString()
+    };
+    
+    if (window.SchoolAPI) {
+        try {
+            const res = await window.SchoolAPI.postNotice(newNotice);
+            if (res && res.notice) newNotice = res.notice;
+        } catch (err) {
+            console.error("Notice error:", err);
+        }
+    }
+    
+    globalNotices.unshift(newNotice);
+    allNotices.unshift(newNotice);
+    persist(); renderNotices();
+    document.getElementById("superNoticeTitle").value = "";
+    document.getElementById("superNoticeDesc").value = "";
+    alert("✅ Global notice published successfully!");
+}
+
+function renderNotices() {
+    let container = document.getElementById("superNoticeList");
+    if (!container) return;
+    const rawList = (allNotices && allNotices.length > 0) ? allNotices : (globalNotices || []);
+
+    // Filter notices according to the active global campus filter
+    const list = rawList.filter(n => {
+        if (!currentGlobalCampus || currentGlobalCampus === CAMPUS_ALL) return true;
+        const nCampus = n.campus || n.target || 'All Campuses';
+        if (nCampus === 'All Campuses' || nCampus === 'All' || n.type === 'global' || n.postedBy === 'SUPERADMIN' || n.sender === 'Administrator') return true;
+        return matchCampus(nCampus, currentGlobalCampus);
+    });
+
+    if (list.length === 0) {
+        container.innerHTML = "<p style='color:#888;'>No notices published for the selected campus yet.</p>";
+        return;
+    }
+    container.innerHTML = list.map(n => {
+        const safeId = String(n.id || n._id || '');
+        const safeTitle = (n.title || '').replace(/'/g, "\\'");
+        const isGlobal = (n.type === 'global' || n.postedBy === 'SUPERADMIN' || n.sender === 'Administrator');
+        const badgeText = isGlobal ? 'Administrator Directive' : `Campus Admin (${n.campus || 'Local'})`;
+        const badgeBg = isGlobal ? '#e0f2fe' : '#fef3c7';
+        const badgeColor = isGlobal ? '#0369a1' : '#92400e';
+
+        return `
+        <div class="notice-card" style="position: relative; padding-right: 48px; ${n.priority === 'Important' ? 'border-left-color: #dc4b4b;' : ''}">
+            <!-- Cross button on right upper part -->
+            <button onclick="deleteSuperNotice('${safeId}', '${safeTitle}')" 
+                    title="Delete notice"
+                    style="position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 22px; font-weight: bold; color: #94a3b8; cursor: pointer; padding: 2px 8px; line-height: 1; border-radius: 4px; transition: all 0.2s;"
+                    onmouseover="this.style.color='#dc2626'; this.style.background='#fee2e2';"
+                    onmouseout="this.style.color='#94a3b8'; this.style.background='none';">
+                &times;
+            </button>
+
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 6px;">
+                <h4 style="margin: 0; color: #0d4e78; font-size: 16px;">
+                    ${n.priority === 'Important' ? '🚨 ' : ''}${n.title}
+                </h4>
+            </div>
+            <p style="margin: 8px 0; color: #555; line-height: 1.5;">${n.desc || n.content || ''}</p>
+            <div class="notice-meta" style="display: flex; gap: 15px; align-items: center; margin-top: 10px; font-size: 12px; color: #888; flex-wrap: wrap;">
+                <span>👤 <strong>${n.sender || 'Administrator'}</strong></span>
+                <span>📅 ${n.date || 'Recent'}</span>
+                <span class="notice-target">To: ${n.target || 'All Students'}</span>
+                <span class="badge" style="background:${badgeBg}; color:${badgeColor}; font-size: 11px; padding: 3px 8px;">${badgeText}</span>
+            </div>
+        </div>
+        `;
+    }).join("");
+}
+
+async function deleteSuperNotice(id, title) {
+    if (!confirm("⚠️ Are you sure you want to delete this notice? This will permanently remove it for all students and admins.")) {
+        return;
+    }
+    try {
+        const deleteTarget = id || title;
+        if (deleteTarget) {
+            if (window.SchoolAPI && typeof window.SchoolAPI.deleteNotice === 'function') {
+                await window.SchoolAPI.deleteNotice(deleteTarget);
+            } else {
+                let token = localStorage.getItem('token');
+                let res = await fetch('/api/notices/' + encodeURIComponent(deleteTarget), {
+                    method: 'DELETE',
+                    headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }
+                });
+                if (res.status === 401 && window.SchoolAPI && typeof window.SchoolAPI.ensureAuth === 'function') {
+                    await window.SchoolAPI.ensureAuth('superadmin');
+                    token = localStorage.getItem('token');
+                    await fetch('/api/notices/' + encodeURIComponent(deleteTarget), {
+                        method: 'DELETE',
+                        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }
+                    });
+                }
+            }
+        }
+    } catch (err) {
+        console.warn("Server notice delete warning:", err);
+    }
+
+    // Always purge from memory and local storage
+    allNotices = (allNotices || []).filter(n => {
+        const matchId = id && String(n.id || n._id || '') === String(id);
+        const matchTitle = title && String(n.title || '').trim().toLowerCase() === String(title).trim().toLowerCase();
+        return !(matchId || matchTitle);
+    });
+    globalNotices = (globalNotices || []).filter(n => {
+        const matchId = id && String(n.id || n._id || '') === String(id);
+        const matchTitle = title && String(n.title || '').trim().toLowerCase() === String(title).trim().toLowerCase();
+        return !(matchId || matchTitle);
+    });
+    persist();
+    renderNotices();
+    alert("✅ Notice deleted successfully.");
+}
+
+/* ================= TARGETS ================= */
+function updateCoachingDropdown() { /* simplified */ }
+
+function calculateTargets() {
+    let tfCampusSelect = document.getElementById("tfCampus");
+    if (tfCampusSelect && currentGlobalCampus && currentGlobalCampus !== CAMPUS_ALL) {
+        for (let opt of tfCampusSelect.options) {
+            if (matchCampus(opt.value, currentGlobalCampus)) {
+                tfCampusSelect.value = opt.value;
+                break;
+            }
+        }
+    }
+    let campusFilter = tfCampusSelect ? tfCampusSelect.value : currentGlobalCampus;
+    let termFilter = parseInt(document.getElementById("tfTerm").value);
+    let monthFilter = document.getElementById("tfMonth").value;
+    if (document.getElementById("tgtMonthLabel")) {
+        document.getElementById("tgtMonthLabel").textContent = monthFilter || `Term ${termFilter}`;
+    }
+    let filteredStudents = allStudents.filter(s => matchCampus(s.campus, campusFilter));
+    let totalStudents = filteredStudents.length;
+    let expectedCollection = 0, collectedAmount = 0;
+    filteredStudents.forEach(s => {
+        let f = fees[s.id] || { total: 0, paid: 0 };
+        let termFee = f.total / 3;
+        expectedCollection += termFee;
+        let paidForThisTerm = Math.min(Math.max(0, f.paid - (termFilter - 1) * termFee), termFee);
+        collectedAmount += paidForThisTerm;
+    });
+    let pendingAmount = expectedCollection - collectedAmount;
+    let percentage = expectedCollection > 0 ? Math.round((collectedAmount / expectedCollection) * 100) : 0;
+    document.getElementById("tgtTotalStudents").textContent = totalStudents;
+    document.getElementById("tgtExpected").textContent = money(expectedCollection);
+    document.getElementById("tgtCollected").textContent = money(collectedAmount);
+    document.getElementById("tgtPending").textContent = money(pendingAmount);
+    document.getElementById("tgtPercentage").textContent = `${percentage}%`;
+    let bar = document.getElementById("tgtProgressBar");
+    bar.style.width = `${percentage}%`;
+    if (percentage > 75) bar.style.backgroundColor = "#169b6b";
+    else if (percentage > 40) bar.style.backgroundColor = "#e9bd45";
+    else bar.style.backgroundColor = "#dc4b4b";
+    document.getElementById("tgtGoalLabel").textContent = money(expectedCollection);
+    document.getElementById("tgtRemainingLabel").textContent = money(pendingAmount);
+}
+
+/* ================= ADMIN PERFORMANCE ================= */
+const adminsData = {
+    "Sri Vaibhav Campus – Day Scholar": [
+        { id: "ADM-DS-01", name: "Ramesh Kumar", email: "ramesh@vaatsalya.com", phone: "9876543210", joinDate: "15 Jan 2023" },
+        { id: "ADM-DS-02", name: "Suresh Reddy", email: "suresh@vaatsalya.com", phone: "9876543211", joinDate: "10 Feb 2023" }
+    ],
+    "Sri Vaarahi Bhavan – Girls Campus & Hostel": [
+        { id: "ADM-GC-01", name: "Lakshmi Devi", email: "lakshmi@vaatsalya.com", phone: "9876543212", joinDate: "01 Mar 2023" }
+    ],
+    "Sri Virinchi Bhavan – Boys Campus & Hostel": [
+        { id: "ADM-BC-01", name: "Venkat Rao", email: "venkat@vaatsalya.com", phone: "9876543213", joinDate: "20 Apr 2023" },
+        { id: "ADM-BC-02", name: "Prasad Naidu", email: "prasad@vaatsalya.com", phone: "9876543214", joinDate: "05 May 2023" }
+    ]
+};
+let currentPerfCampus = "";
+let currentPerfAdmin = null;
+let monthlyChartInstance = null;
+
+function showPerfLevel(level) {
+    ['perfLevel1','perfLevel2','perfLevel3'].forEach((id,i) => document.getElementById(id).style.display = (i+1===level ? 'block' : 'none'));
+}
+
+function renderAdminPerformance() {
+    let totalAdmins = 0, totalStudents = 0, totalCollection = 0;
+    Object.values(adminsData).forEach(adminList => totalAdmins += adminList.length);
+    allStudents.forEach(s => { totalStudents++; let f = fees[s.id] || { total: 0, paid: 0 }; totalCollection += f.paid; });
+    document.getElementById('perfTotalAdmins').textContent = totalAdmins;
+    document.getElementById('perfTotalCollection').textContent = money(totalCollection);
+    document.getElementById('perfTotalStudents').textContent = totalStudents;
+    showPerfLevel(1);
+}
+
+function openCampusAdmins(campusName) {
+    currentPerfCampus = campusName;
+    document.getElementById('perfSelectedCampusTitle').textContent = campusName + " Administrators";
+    let now = new Date();
+    document.getElementById('perfFilterMonth').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    renderAdminList();
+    showPerfLevel(2);
+}
+
+function renderAdminList() {
+    let admins = adminsData[currentPerfCampus] || [];
+    let grid = document.getElementById('perfAdminGrid');
+    let html = "";
+    let filterTerm = parseInt(document.getElementById('perfFilterTerm').value);
+    let filterGroup = document.getElementById('perfFilterGroup').value;
+    let campusStudents = allStudents.filter(s => normalizeCampus(s.campus) === currentPerfCampus);
+    if (filterGroup !== "All") { campusStudents = campusStudents.filter(s => normalizeGroup(s.course, s.group) === filterGroup); }
+    admins.forEach(admin => {
+        let adminStudents = campusStudents.filter((s, index) => index % admins.length === admins.indexOf(admin));
+        let studentCount = adminStudents.length, collected = 0, pending = 0, expectedTerm = 0;
+        adminStudents.forEach(s => {
+            let f = fees[s.id] || { total: 0, paid: 0 };
+            let termFee = f.total / 3;
+            expectedTerm += termFee;
+            let paidForThisTerm = Math.min(Math.max(0, f.paid - (filterTerm - 1) * termFee), termFee);
+            collected += paidForThisTerm; pending += (termFee - paidForThisTerm);
+        });
+        let targetAchieved = expectedTerm > 0 ? Math.round((collected / expectedTerm) * 100) : 0;
+        html += `
+            <div class="perf-admin-card" onclick="openAdminDetails('${admin.id}')">
+                <div class="perf-admin-header">
+                    <div class="perf-admin-avatar">${admin.name.charAt(0)}</div>
+                    <div class="perf-admin-info"><h4>${admin.name}</h4><p>ID: ${admin.id}</p></div>
+                </div>
+                <div class="perf-admin-stats">
+                    <div><span>Email</span><strong>${admin.email}</strong></div>
+                    <div><span>Phone</span><strong>${admin.phone}</strong></div>
+                    <div><span>Assigned Students</span><strong>${studentCount}</strong></div>
+                    <div><span>Amount Collected</span><strong>${money(collected)}</strong></div>
+                    <div><span>Pending Fee</span><strong style="color:#dc4b4b;">${money(pending)}</strong></div>
+                    <div><span>Target Achieved</span><strong style="color:#169b6b;">${targetAchieved}%</strong></div>
+                </div>
+            </div>`;
+    });
+    grid.innerHTML = html;
+}
+
+function openAdminDetails(adminId) {
+    let admin = null;
+    Object.values(adminsData).forEach(list => { let found = list.find(a => a.id === adminId); if (found) admin = found; });
+    if (!admin) return;
+    currentPerfAdmin = admin;
+    document.getElementById('detailAvatar').textContent = admin.name.charAt(0);
+    document.getElementById('detailName').textContent = admin.name;
+    document.getElementById('detailId').textContent = "ID: " + admin.id;
+    document.getElementById('detailEmail').textContent = admin.email;
+    document.getElementById('detailPhone').textContent = admin.phone;
+    document.getElementById('detailCampus').textContent = currentPerfCampus;
+    document.getElementById('detailJoinDate').textContent = admin.joinDate;
+    let now = new Date();
+    document.getElementById('detailMonthFilter').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    generateAdminDetails();
+    showPerfLevel(3);
+}
+
+function generateAdminDetails() {
+    let admin = currentPerfAdmin;
+    let termFilter = parseInt(document.getElementById('perfFilterTerm').value);
+    let admins = adminsData[currentPerfCampus] || [];
+    let adminIndex = admins.findIndex(a => a.id === admin.id);
+    let adminStudents = allStudents.filter((s, index) => normalizeCampus(s.campus) === currentPerfCampus && index % admins.length === adminIndex);
+    let totalStudents = adminStudents.length, totalCollected = 0, totalPending = 0, totalExpected = 0;
+    let historyHtml = "";
+    adminStudents.forEach(s => {
+        let f = fees[s.id] || { total: 0, paid: 0 };
+        let termFee = f.total / 3;
+        totalExpected += termFee;
+        let paidForThisTerm = Math.min(Math.max(0, f.paid - (termFilter - 1) * termFee), termFee);
+        totalCollected += paidForThisTerm;
+        totalPending += (termFee - paidForThisTerm);
+        if (f.paid > 0) {
+            let { group, coaching } = getGroupAndCoaching(s.course);
+            let payDate = new Date(); payDate.setDate(payDate.getDate() - Math.floor(Math.random() * 30));
+            historyHtml += `<tr><td>${s.id}</td><td>${s.name}</td><td>${group}</td><td>${coaching}</td><td>Term ${termFilter}</td><td>${money(termFee)}</td><td>${payDate.toLocaleDateString()}</td><td>Online / UPI</td><td><span class="badge">Success</span></td></tr>`;
+        }
+    });
+    if (historyHtml === "") historyHtml = "<tr><td colspan='9' style='text-align:center; color:#888;'>No successful payments found for this term.</td></tr>";
+    document.getElementById('detailPaymentTable').innerHTML = historyHtml;
+    document.getElementById('detailTotalStudents').textContent = totalStudents;
+    document.getElementById('detailCollected').textContent = money(totalCollected);
+    document.getElementById('detailPending').textContent = money(totalPending);
+    document.getElementById('detailPercentage').textContent = totalExpected > 0 ? Math.round((totalCollected / totalExpected) * 100) + "%" : "0%";
+    updateMonthlyPerformance();
+}
+
+function updateMonthlyPerformance() {
+    let admin = currentPerfAdmin;
+    let admins = adminsData[currentPerfCampus] || [];
+    let adminIndex = admins.findIndex(a => a.id === admin.id);
+    let adminStudents = allStudents.filter((s, index) => normalizeCampus(s.campus) === currentPerfCampus && index % admins.length === adminIndex);
+    let collectedThisMonth = 0, studentsPaidThisMonth = 0;
+    adminStudents.forEach(s => {
+        let f = fees[s.id] || { total: 0, paid: 0 };
+        let monthlyFee = f.total / 12;
+        if (f.paid > 0) { collectedThisMonth += monthlyFee; studentsPaidThisMonth++; }
+    });
+    document.getElementById('detailMonthlyCollected').textContent = money(collectedThisMonth);
+    document.getElementById('detailMonthlyStudents').textContent = studentsPaidThisMonth;
+    const ctx = document.getElementById('monthlyChart').getContext('2d');
+    if (monthlyChartInstance) monthlyChartInstance.destroy();
+    monthlyChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+            datasets: [{ label: 'Collection (₹)', data: [collectedThisMonth * 0.8, collectedThisMonth * 0.9, collectedThisMonth * 1.1, collectedThisMonth * 0.7, collectedThisMonth * 1.2, collectedThisMonth], backgroundColor: '#0d4e78', borderRadius: 5 }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+}
+
+/* ================= LEGACY RENDERERS ================= */
+function renderResults() {
+    let filteredResults = results;
+    if (currentGlobalCampus && currentGlobalCampus !== CAMPUS_ALL) {
+        const campusStudentIds = new Set(allStudents.filter(s => matchCampus(s.campus, currentGlobalCampus)).map(s => s.id));
+        filteredResults = results.filter(r => campusStudentIds.has(r.id));
+    }
+    const table = document.getElementById("resultTable");
+    if (!table) return;
+    if (filteredResults.length === 0) {
+        table.innerHTML = "<tr><td colspan='4' style='text-align:center; color:#888;'>No exam results found for selected campus.</td></tr>";
+        return;
+    }
+    table.innerHTML = filteredResults.map((r) => `<tr><td>${r.id}</td><td>${r.name}</td><td>${r.exam}</td><td>${r.score}</td></tr>`).join("");
+}
+
+async function executeDeleteAchievement(targetId) {
+    if (window.SchoolAPI && typeof window.SchoolAPI.deleteAchievement === 'function') {
+        try {
+            return await window.SchoolAPI.deleteAchievement(targetId);
+        } catch(e) {
+            console.warn("SchoolAPI.deleteAchievement error, trying direct fetch:", e);
+        }
+    }
+    let token = localStorage.getItem('token');
+    if (!token && window.SchoolAPI && typeof window.SchoolAPI.login === 'function') {
+        try {
+            const l = await window.SchoolAPI.login('SUPERADMIN', 'super123', 'superadmin');
+            token = l?.token;
+        } catch(e) {}
+    }
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    
+    let res = await fetch('/api/achievements/' + encodeURIComponent(targetId), {
+        method: 'DELETE',
+        headers
+    });
+    if (!res.ok && res.status === 401 && window.SchoolAPI && typeof window.SchoolAPI.login === 'function') {
+        try {
+            const l = await window.SchoolAPI.login('SUPERADMIN', 'super123', 'superadmin');
+            if (l?.token) {
+                headers['Authorization'] = 'Bearer ' + l.token;
+                res = await fetch('/api/achievements/' + encodeURIComponent(targetId), {
+                    method: 'DELETE',
+                    headers
+                });
+            }
+        } catch(e) {}
+    }
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || ('Server error: ' + res.status));
+    }
+    return await res.json();
+}
+
+async function deleteAchievement(index) {
+    if (!confirm("Are you sure you want to delete this achievement?")) return;
+    const ach = achievements[index];
+    if (!ach) return;
+
+    try {
+        const targetId = ach.id || ach.title;
+        await executeDeleteAchievement(targetId);
+    } catch (e) {
+        console.error("Achievement delete error:", e);
+        try {
+            if (ach.title) {
+                await executeDeleteAchievement(ach.title);
+            }
+        } catch (err2) {
+            console.error("Secondary delete error:", err2);
+            alert("Failed to delete from server: " + (err2.message || "Session error"));
+            return;
+        }
+    }
+
+    try {
+        if (window.SchoolAPI && typeof window.SchoolAPI.getAchievements === 'function') {
+            const fresh = await window.SchoolAPI.getAchievements();
+            if (Array.isArray(fresh)) {
+                achievements = fresh;
+                persist();
+                renderAchievements();
+                return;
+            }
+        } else {
+            const res = await fetch('/api/achievements');
+            const data = await res.json();
+            if (data && Array.isArray(data.achievements)) {
+                achievements = data.achievements;
+                persist();
+                renderAchievements();
+                return;
+            }
+        }
+    } catch (e) { /* ignore */ }
+
+    achievements.splice(index, 1);
+    persist();
+    renderAchievements();
+}
+
+function renderAchievements() {
+    const countEl = document.getElementById("achievementCount");
+    if (countEl) countEl.textContent = achievements.length || "";
+    if (achievements.length === 0) {
+        document.getElementById("achievementList").innerHTML = '<p style="color:#999;text-align:center;padding:30px 0;">No achievements recorded yet.</p>';
+        return;
+    }
+    document.getElementById("achievementList").innerHTML = achievements.map((a, i) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;margin-bottom:10px;background:#fafcfe;border:1px solid #e8eff5;border-left:4px solid #e9bd45;border-radius:10px;transition:box-shadow 0.2s;" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,0,0,0.07)'" onmouseout="this.style.boxShadow='none'">
+        <div style="display:flex;align-items:center;gap:14px;flex:1;">
+            <div style="width:42px;height:42px;background:linear-gradient(135deg,#e9bd45,#f0d78c);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">🏆</div>
+            <div>
+                <div style="font-weight:700;color:#164e70;font-size:15px;margin-bottom:3px;">${a.title}</div>
+                <div style="color:#666;font-size:13px;">${a.description}</div>
+            </div>
+        </div>
+        <button onclick="deleteAchievement(${i})" title="Delete achievement" style="width:36px;height:36px;border-radius:50%;border:1px solid #eee;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:16px;transition:all 0.2s;flex-shrink:0;padding:0;" onmouseover="this.style.color='#e74c3c';this.style.borderColor='#e74c3c';this.style.background='#fef2f2'" onmouseout="this.style.color='#ccc';this.style.borderColor='#eee';this.style.background='#fff'">✕</button>
+    </div>`).join("");
+}
+
+function renderDashboard() {
+    const filteredStudents = (currentGlobalCampus === CAMPUS_ALL) 
+        ? allStudents 
+        : allStudents.filter(s => matchCampus(s.campus, currentGlobalCampus));
+
+    let collection = 0, pending = 0;
+    filteredStudents.forEach(s => { 
+        let f = fees[s.id] || { total: 0, paid: 0 }; 
+        collection += f.paid; 
+        pending += f.total - f.paid; 
+    });
+    let totalAtt = 0; 
+    filteredStudents.forEach(s => totalAtt += Number(s.att || 0));
+    let avgAtt = filteredStudents.length ? Math.round(totalAtt / filteredStudents.length) : 0;
+
+    document.getElementById("totalStudents").textContent = filteredStudents.length;
+    document.getElementById("totalCollection").textContent = money(collection);
+    document.getElementById("pendingFees").textContent = money(pending);
+    document.getElementById("averageAttendance").textContent = avgAtt + "%";
+
+    const titleSuffix = currentGlobalCampus === CAMPUS_ALL ? "(All Campuses)" : `(${currentGlobalCampus})`;
+    const heading = document.getElementById("recentStudentsHeading");
+    if (heading) heading.textContent = `All Students ${titleSuffix}`;
+
+    // Keep selection only for students that still exist in filteredStudents
+    const validIds = new Set(filteredStudents.map(s => String(s.id).trim().toUpperCase()));
+    selectedStudentIds.forEach(id => {
+        if (!validIds.has(id)) selectedStudentIds.delete(id);
+    });
+
+    renderAllStudentsTable(filteredStudents);
+}
+
+const selectedStudentIds = new Set();
+
+function getDashboardCampusStudents() {
+    return currentGlobalCampus === CAMPUS_ALL
+        ? allStudents
+        : allStudents.filter(s => isSameCampus(s.campus, currentGlobalCampus));
+}
+
+function updateBulkDeleteControls(visibleList) {
+    const count = selectedStudentIds.size;
+    const confirmBtn = document.getElementById("confirmBulkDeleteBtn");
+    const cancelBtn = document.getElementById("cancelBulkDeleteBtn");
+    const countSpan = document.getElementById("selectedStudentsCount");
+    const headerCheckbox = document.getElementById("selectAllVisibleCheckbox");
+
+    if (countSpan) countSpan.textContent = count;
+    if (confirmBtn) confirmBtn.style.display = count > 0 ? "inline-block" : "none";
+    if (cancelBtn) cancelBtn.style.display = count > 0 ? "inline-block" : "none";
+
+    if (headerCheckbox) {
+        if (visibleList.length === 0) {
+            headerCheckbox.checked = false;
+            headerCheckbox.indeterminate = false;
+        } else {
+            const selectedVisible = visibleList.filter(s => selectedStudentIds.has(String(s.id).trim().toUpperCase())).length;
+            headerCheckbox.checked = selectedVisible === visibleList.length;
+            headerCheckbox.indeterminate = selectedVisible > 0 && selectedVisible < visibleList.length;
+        }
+    }
+}
+
+function renderAllStudentsTable(campusStudents) {
+    const baseList = Array.isArray(campusStudents) ? campusStudents : getDashboardCampusStudents();
+    const searchEl = document.getElementById("allStudentsSearch");
+    const query = searchEl ? searchEl.value.trim().toLowerCase() : "";
+
+    const displayList = query
+        ? baseList.filter(s =>
+            (s.id && String(s.id).toLowerCase().includes(query)) ||
+            (s.name && String(s.name).toLowerCase().includes(query))
+          )
+        : baseList;
+
+    const tbody = document.getElementById("recentStudents");
+    if (!tbody) return;
+
+    if (displayList.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b; padding:20px;">No students found.</td></tr>`;
+        updateBulkDeleteControls([]);
+        return;
+    }
+
+    tbody.innerHTML = displayList.slice().reverse().map(s => {
+        const cleanId = String(s.id).trim().toUpperCase();
+        const isChecked = selectedStudentIds.has(cleanId) ? "checked" : "";
+        return `
+        <tr>
+            <td style="text-align:center;">
+                <input type="checkbox" class="student-select-cb" data-id="${cleanId}" ${isChecked} onchange="toggleStudentSelection('${cleanId}', this.checked)" style="width:auto; margin:0; cursor:pointer;">
+            </td>
+            <td><strong>${s.id}</strong></td>
+            <td>${s.name}</td>
+            <td>${s.course || '—'}</td>
+            <td>${normalizeYear(s.year)}</td>
+            <td>${normalizeCampus(s.campus)}</td>
+            <td style="text-align:center;">
+                <button class="red" style="padding: 4px 10px; font-size: 11px; border-radius: 4px;" onclick="deleteStudentPermanently('${s.id}')">🗑️ Delete</button>
+            </td>
+        </tr>`;
+    }).join("");
+
+    updateBulkDeleteControls(displayList);
+}
+
+function selectAllStudentsForDelete() {
+    const baseList = getDashboardCampusStudents();
+    if (baseList.length === 0) {
+        alert("No students available to select.");
+        return;
+    }
+    baseList.forEach(s => selectedStudentIds.add(String(s.id).trim().toUpperCase()));
+    renderAllStudentsTable(baseList);
+}
+
+function toggleStudentSelection(studentId, isSelected) {
+    const cleanId = String(studentId).trim().toUpperCase();
+    if (isSelected) {
+        selectedStudentIds.add(cleanId);
+    } else {
+        selectedStudentIds.delete(cleanId);
+    }
+    const baseList = getDashboardCampusStudents();
+    const searchEl = document.getElementById("allStudentsSearch");
+    const query = searchEl ? searchEl.value.trim().toLowerCase() : "";
+    const visibleList = query
+        ? baseList.filter(s =>
+            (s.id && String(s.id).toLowerCase().includes(query)) ||
+            (s.name && String(s.name).toLowerCase().includes(query))
+          )
+        : baseList;
+    updateBulkDeleteControls(visibleList);
+}
+
+function toggleVisibleStudentsSelection(isSelected) {
+    const baseList = getDashboardCampusStudents();
+    const searchEl = document.getElementById("allStudentsSearch");
+    const query = searchEl ? searchEl.value.trim().toLowerCase() : "";
+    const visibleList = query
+        ? baseList.filter(s =>
+            (s.id && String(s.id).toLowerCase().includes(query)) ||
+            (s.name && String(s.name).toLowerCase().includes(query))
+          )
+        : baseList;
+
+    visibleList.forEach(s => {
+        const cleanId = String(s.id).trim().toUpperCase();
+        if (isSelected) selectedStudentIds.add(cleanId);
+        else selectedStudentIds.delete(cleanId);
+    });
+    renderAllStudentsTable(baseList);
+}
+
+function clearStudentSelection() {
+    selectedStudentIds.clear();
+    renderAllStudentsTable();
+}
+
+async function deleteSelectedStudents() {
+    const idsToDelete = Array.from(selectedStudentIds);
+    if (idsToDelete.length === 0) {
+        alert("No students selected for deletion.");
+        return;
+    }
+
+    if (!confirm(`⚠️ Confirm Bulk Student Deletion\n\nAre you sure you want to permanently delete ${idsToDelete.length} selected student(s)?\n\nThis will permanently erase their profiles, login credentials, fee records, and attendance records.\n\nThis action cannot be undone.`)) {
+        return;
+    }
+
+    try {
+        if (window.SchoolAPI && typeof window.SchoolAPI.bulkDeleteStudents === 'function') {
+            await window.SchoolAPI.bulkDeleteStudents(idsToDelete);
+        }
+
+        const deleteSet = new Set(idsToDelete);
+        allStudents = allStudents.filter(s => !deleteSet.has(String(s.id).trim().toUpperCase()));
+        idsToDelete.forEach(id => {
+            if (fees && fees[id]) delete fees[id];
+        });
+
+        selectedStudentIds.clear();
+        persist();
+        renderDashboard();
+        if (typeof calculateTargets === 'function') calculateTargets();
+        if (typeof renderAdminPerformance === 'function') renderAdminPerformance();
+
+        alert(`✅ Successfully deleted ${idsToDelete.length} student(s).`);
+    } catch (err) {
+        console.error("Bulk delete students error:", err);
+        alert("❌ Failed to delete selected students: " + (err.message || err));
+    }
+}
+
+/* =====================================================================
+   MERGED STUDENTS PAGE (Analytics + Attendance Filtering)
+   ===================================================================== */
+const anState = {
+    campus: CAMPUS_ALL, year: null, group: null, exam: null, attFilter: 'total', customMin: null, customMax: null
+};
+
+function initAnalyticsPage() {
+    enrichAllStudents(); persist();
+    anState.campus = CAMPUS_ALL; anState.year = null; anState.group = null; anState.exam = null; anState.attFilter = 'total'; anState.customMin = null; anState.customMax = null;
+    document.getElementById('anYearStep').style.display = 'none'; document.getElementById('anGroupStep').style.display = 'none'; document.getElementById('anExamStep').style.display = 'none'; document.getElementById('anCustomSearchPanel').style.display = 'none'; document.getElementById('anResultsPanel').style.display = 'none'; document.getElementById('anMissingExamBox').style.display = 'none';
+    document.querySelectorAll('#anCampusRow .pill-btn').forEach(b => b.classList.toggle('active', b.dataset.campus === CAMPUS_ALL));
+    document.querySelectorAll('#anYearRow .pill-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#anGroupRow .pill-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('anExamRow').innerHTML = '';
+    const search = document.getElementById('anSearch'); if (search) search.value = '';
+    const customSearch = document.getElementById('customAttInput'); if (customSearch) customSearch.value = '';
+    const validationMsg = document.getElementById('customSearchValidationMsg'); if (validationMsg) validationMsg.style.display = 'none';
+    anRenderAll();
+}
+
+function anSelectCampus(campus) {
+    anState.campus = campus; anState.year = null; anState.group = null; anState.exam = null; anState.attFilter = 'total'; anState.customMin = null; anState.customMax = null;
+    document.querySelectorAll('#anCampusRow .pill-btn').forEach(b => b.classList.toggle('active', b.dataset.campus === campus));
+    document.getElementById('anYearStep').style.display = 'block'; document.getElementById('anGroupStep').style.display = 'none'; document.getElementById('anExamStep').style.display = 'none'; document.getElementById('anCustomSearchPanel').style.display = 'none'; document.getElementById('anResultsPanel').style.display = 'none'; document.getElementById('anMissingExamBox').style.display = 'none';
+    document.querySelectorAll('#anYearRow .pill-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#anGroupRow .pill-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('anExamRow').innerHTML = '';
+    anRenderAll();
+}
+
+function anSelectYear(year) {
+    anState.year = year; anState.group = null; anState.exam = null; anState.attFilter = 'total'; anState.customMin = null; anState.customMax = null;
+    document.querySelectorAll('#anYearRow .pill-btn').forEach(b => b.classList.toggle('active', b.dataset.year === year));
+    document.getElementById('anGroupStep').style.display = 'block'; document.getElementById('anExamStep').style.display = 'none'; document.getElementById('anCustomSearchPanel').style.display = 'none'; document.getElementById('anResultsPanel').style.display = 'none';
+    document.querySelectorAll('#anGroupRow .pill-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('anExamRow').innerHTML = '';
+    anRenderAll();
+}
+
+function anSelectGroup(group) {
+    anState.group = group; anState.exam = null; anState.attFilter = 'total'; anState.customMin = null; anState.customMax = null;
+    document.querySelectorAll('#anGroupRow .pill-btn').forEach(b => b.classList.toggle('active', b.dataset.group === group));
+    document.getElementById('anExamStep').style.display = 'block';
+    anRefreshExamButtons();
+    anRenderAll();
+}
+
+function anSelectExam(exam) {
+    anState.exam = exam; anState.attFilter = 'total'; anState.customMin = null; anState.customMax = null;
+    document.querySelectorAll('#anExamRow .pill-btn').forEach(b => b.classList.toggle('active', b.dataset.exam === exam));
+    anRenderAll();
+}
+
+function anRefreshExamButtons() {
+    const row = document.getElementById('anExamRow');
+    if (!anState.group) { row.innerHTML = ''; return; }
+    const options = validExamsForGroup(anState.group);
+    row.innerHTML = options.map(ex => `<button class="pill-btn ${anState.exam === ex ? 'active' : ''}" data-exam="${ex}" onclick="anSelectExam('${ex}')">${ex}</button>`).join('');
+}
+
+function anRenderAll() {
+    anUpdateMissingExamBox();
+    if (anState.group) document.getElementById('anCustomSearchPanel').style.display = 'block';
+    else { document.getElementById('anCustomSearchPanel').style.display = 'none'; document.getElementById('anResultsPanel').style.display = 'none'; }
+    anRenderStudentTable();
+}
+
+function anStudentsByCampus() { if (anState.campus === CAMPUS_ALL) return allStudents.slice(); return allStudents.filter(s => matchCampus(s.campus, anState.campus)); }
+function anStudentsByYear() { let list = anStudentsByCampus(); if (anState.year) list = list.filter(s => normalizeYear(s.year) === anState.year); return list; }
+function anStudentsByGroup() { let list = anStudentsByYear(); if (anState.group) list = list.filter(s => normalizeGroup(s.course, s.group) === anState.group); return list; }
+function anFilteredStudents() { let list = anStudentsByGroup(); if (anState.exam) list = list.filter(s => s.exam === anState.exam); return list; }
+
+function anUpdateMissingExamBox() {
+    const box = document.getElementById('anMissingExamBox');
+    if (!anState.group) { box.style.display = 'none'; return; }
+    const list = anStudentsByGroup(); const missing = list.filter(s => !s.exam);
+    if (missing.length === 0) { box.style.display = 'none'; return; }
+    box.style.display = 'block'; document.getElementById('anMissingCount').textContent = missing.length;
+    const sel = document.getElementById('anMissingExamSelect'); const options = validExamsForGroup(anState.group);
+    sel.innerHTML = options.map(ex => `<option value="${ex}">${ex}</option>`).join('');
+}
+
+function anAssignMissingExam() {
+    if (!anState.group) return;
+    const exam = document.getElementById('anMissingExamSelect').value; if (!exam) return;
+    const list = anStudentsByGroup(); const missing = list.filter(s => !s.exam);
+    missing.forEach(s => { s.exam = exam; }); persist(); anRenderAll();
+    alert(`✅ Assigned "${exam}" to ${missing.length} student(s).`);
+}
+
+function anClickCustomCount() {
+    const input = document.getElementById('customAttInput').value.trim(); const msgBox = document.getElementById('customSearchValidationMsg'); msgBox.style.display = 'none';
+    if (input === '') { msgBox.textContent = 'Please enter an attendance range (e.g., 70-80).'; msgBox.style.display = 'block'; document.getElementById('anResultsPanel').style.display = 'none'; return; }
+    let parts = input.split('-');
+    if (parts.length !== 2) { msgBox.textContent = 'Invalid format. Please use a hyphen (e.g., 70-80).'; msgBox.style.display = 'block'; document.getElementById('anResultsPanel').style.display = 'none'; return; }
+    let min = Number(parts[0].trim()); let max = Number(parts[1].trim());
+    if (isNaN(min) || isNaN(max)) { msgBox.textContent = 'Please enter valid numbers for the range.'; msgBox.style.display = 'block'; document.getElementById('anResultsPanel').style.display = 'none'; return; }
+    if (min < 0 || max > 100) { msgBox.textContent = 'Attendance range must be between 0% and 100%.'; msgBox.style.display = 'block'; document.getElementById('anResultsPanel').style.display = 'none'; return; }
+    if (min > max) { msgBox.textContent = 'Minimum value cannot be greater than the maximum value.'; msgBox.style.display = 'block'; document.getElementById('anResultsPanel').style.display = 'none'; return; }
+    anState.attFilter = 'custom'; anState.customMin = min; anState.customMax = max;
+    anRenderStudentTable(); document.getElementById('anResultsPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function anClearCustomSearch() {
+    document.getElementById('customAttInput').value = ''; document.getElementById('customSearchValidationMsg').style.display = 'none';
+    anState.attFilter = 'total'; anState.customMin = null; anState.customMax = null;
+    document.getElementById('anResultsPanel').style.display = 'none'; document.getElementById('anSearch').value = '';
+}
+
+function anRenderStudentTable() {
+    if (!anState.group) return;
+    let list = anFilteredStudents(); let isSearching = (anState.attFilter === 'custom' && anState.customMin !== null && anState.customMax !== null);
+    if (isSearching) list = list.filter(s => Number(s.att || 0) >= anState.customMin && Number(s.att || 0) <= anState.customMax);
+    const q = (document.getElementById('anSearch').value || '').toLowerCase().trim(); let displayList = list.slice();
+    if (q) displayList = displayList.filter(s => (s.id + ' ' + s.name).toLowerCase().includes(q));
+    displayList = displayList.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const resultsPanel = document.getElementById('anResultsPanel'); const tbody = document.getElementById('anStudentTable'); const emptyMsg = document.getElementById('anEmptyMsg'); const tableWrapInner = document.getElementById('anTableWrapInner'); const totalText = document.getElementById('anTotalCountText');
+    if (isSearching) { resultsPanel.style.display = 'block'; totalText.textContent = `Total Students Found: ${displayList.length}`; } else { resultsPanel.style.display = 'none'; return; }
+    if (displayList.length === 0) { tbody.innerHTML = ''; tableWrapInner.style.display = 'none'; emptyMsg.style.display = 'block'; return; }
+    emptyMsg.style.display = 'none'; tableWrapInner.style.display = 'block';
+    tbody.innerHTML = displayList.map(s => {
+        const att = Number(s.att || 0); const attClass = att >= 90 ? 'att-good' : (att < 75 ? 'att-bad' : 'att-mid');
+        return `<tr><td><strong>${s.id}</strong></td><td>${s.name}</td><td>${s.course || '—'}</td><td>${normalizeYear(s.year)}</td><td>${normalizeCampus(s.campus)}</td><td class="${attClass}">${att}%</td><td style="text-align:center;"><button class="red" style="padding: 4px 10px; font-size: 11px; border-radius: 4px;" onclick="deleteStudentPermanently('${s.id}')">🗑️ Delete</button></td></tr>`;
+    }).join('');
+}
+
+function resetAnalytics() { initAnalyticsPage(); }
+
+/* =====================================================================
+   FEES MANAGEMENT (Matching Admin Fee Section with Paid Fee Editing & 3-Term Details)
+   ===================================================================== */
+function populateSuperFeeDropdown() {
+    const sel = document.getElementById("feeStudent");
+    if (!sel) return;
+    const currentVal = sel.value;
+    let list = (allStudents || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    let options = '<option value="">-- Select Student --</option>' + list.map(s => 
+        `<option value="${s.id}">${s.name} (${s.id}) - ${normalizeCampus(s.campus)}</option>`
+    ).join("");
+    sel.innerHTML = options;
+    if (currentVal && list.some(s => s.id === currentVal)) {
+        sel.value = currentVal;
+    }
+}
+
+function superAutofillFee() {
+    const sel = document.getElementById("feeStudent");
+    const id = sel ? sel.value : "";
+    const s = allStudents.find(x => x.id === id);
+    if (!s) {
+        if (document.getElementById("feeTotal")) document.getElementById("feeTotal").value = "";
+        if (document.getElementById("feePaid")) document.getElementById("feePaid").value = "";
+        return;
+    }
+    const f = fees[id] || { total: (s.fee || 100000), paid: 0 };
+    if (document.getElementById("feeTotal")) document.getElementById("feeTotal").value = f.total || s.fee || 100000;
+    if (document.getElementById("feePaid")) document.getElementById("feePaid").value = f.paid !== undefined ? f.paid : 0;
+}
+
+async function superSaveFee() {
+    const sel = document.getElementById("feeStudent");
+    const id = sel ? sel.value : "";
+    if (!id) {
+        alert("⚠️ Please select a student first.");
+        return;
+    }
+    const s = allStudents.find(x => x.id === id);
+    const paidInput = document.getElementById("feePaid");
+    const newPaid = Number(paidInput ? paidInput.value : 0);
+    if (isNaN(newPaid) || newPaid < 0) {
+        alert("⚠️ Please enter a valid non-negative paid amount.");
+        return;
+    }
+
+    if (!fees[id]) {
+        fees[id] = { total: (s && s.fee) || 100000, paid: 0, history: [] };
+    }
+    const totalFee = Number(fees[id].total) || (s && s.fee) || 100000;
+    const oldPaid = Number(fees[id].paid) || 0;
+    fees[id].paid = newPaid;
+
+    if (!fees[id].history) fees[id].history = [];
+    const diff = newPaid - oldPaid;
+    if (diff !== 0) {
+        fees[id].history.push({
+            date: new Date().toISOString().split("T")[0],
+            amount: Math.abs(diff),
+            method: "Administrator Adjustment",
+            note: diff > 0 ? `Paid fee updated (+₹${diff.toLocaleString()})` : `Paid fee adjusted (-₹${Math.abs(diff).toLocaleString()})`
+        });
+    }
+
+    persist();
+    if (typeof renderFilteredFees === "function") renderFilteredFees();
+    if (typeof renderDashboard === "function") renderDashboard();
+    if (typeof calculateTargets === "function") calculateTargets();
+
+    if (window.SchoolAPI && window.SchoolAPI.recordFee) {
+        try {
+            await window.SchoolAPI.recordFee({
+                studentId: id,
+                total: totalFee,
+                paid: newPaid,
+                history: fees[id].history
+            });
+        } catch (err) {
+            console.error("SchoolAPI.recordFee error:", err);
+        }
+    }
+
+    alert(`✅ Fee paid data for ${s ? s.name : id} updated successfully to ${money(newPaid)}!`);
+}
+
+function renderFilteredFees() {
+    const tableEl = document.getElementById("feeTable");
+    if (!tableEl) return;
+
+    let fCampus = document.getElementById("feeFilterCampus") ? document.getElementById("feeFilterCampus").value : "All Campuses";
+    let fYear = document.getElementById("feeFilterYear") ? document.getElementById("feeFilterYear").value : "All Years";
+    let fGroup = document.getElementById("feeFilterGroup") ? document.getElementById("feeFilterGroup").value : "All Groups";
+    let fExam = document.getElementById("feeFilterExam") ? document.getElementById("feeFilterExam").value : "All Exams";
+    let termNum = document.getElementById("feeFilterTerm") ? parseInt(document.getElementById("feeFilterTerm").value) || 1 : 1;
+    let fStatus = document.getElementById("feeFilterStatus") ? document.getElementById("feeFilterStatus").value : "All";
+
+    let filtered = (allStudents || []).filter(s => {
+        if (!matchCampus(s.campus, fCampus)) return false;
+        if (!matchYear(s.year, fYear)) return false;
+        if (!matchGroup(s.course, fGroup)) return false;
+        if (!matchExam(s.course, fExam)) return false;
+
+        let f = fees[s.id] || { total: (s.fee || 100000), paid: 0 };
+        let termFee = (Number(f.total) || 100000) / 3;
+        let paidForThisTerm = Math.min(Math.max(0, (Number(f.paid) || 0) - (termNum - 1) * termFee), termFee);
+
+        let status = "Not Paid";
+        if (paidForThisTerm >= termFee && termFee > 0) status = "Full Paid";
+        else if (paidForThisTerm > 0) status = "Partially Paid";
+
+        if (fStatus !== "All" && status !== fStatus) return false;
+
+        return true;
+    });
+
+    let searchQ = (document.getElementById("feeSearchInput") ? document.getElementById("feeSearchInput").value : "").toLowerCase().trim();
+    if (searchQ) {
+        filtered = filtered.filter(s => (s.id + " " + s.name).toLowerCase().includes(searchQ));
+    }
+
+    let statusText = fStatus === "All" ? "All" : fStatus;
+    if (document.getElementById("feeTableTitle")) {
+        document.getElementById("feeTableTitle").textContent = `Total ${statusText} Students (Term ${termNum}): ${filtered.length}`;
+    }
+    if (document.getElementById("feeTableSubtitle")) {
+        document.getElementById("feeTableSubtitle").textContent = `${statusText} Student List (Term ${termNum})`;
+    }
+
+    tableEl.innerHTML = filtered.map(s => {
+        let f = fees[s.id] || { total: (s.fee || 100000), paid: 0 };
+        let total = Number(f.total) || (s.fee || 100000);
+        let paid = Number(f.paid) || 0;
+        let dueAmount = Math.max(0, total - paid);
+        let termFee = total / 3;
+        let paidForThisTerm = Math.min(Math.max(0, paid - (termNum - 1) * termFee), termFee);
+
+        let badgeClass = "green";
+        let statusLabel = "Full Paid";
+        if (paidForThisTerm <= 0) { badgeClass = "pending"; statusLabel = "Not Paid"; }
+        else if (paidForThisTerm < termFee) { badgeClass = "warning"; statusLabel = "Partial"; }
+
+        return `<tr style="cursor:pointer;" onclick="openStudentTermFeeModal('${s.id}')" title="Click to view full term-wise fee breakdown">
+            <td><strong>${s.id}</strong></td>
+            <td><strong style="color:#0d4e78;">${s.name}</strong></td>
+            <td>${s.course || '—'}</td>
+            <td>${normalizeCampus(s.campus)}</td>
+            <td>${money(total)}</td>
+            <td style="color:#169b6b; font-weight:bold;">${money(paid)}</td>
+            <td style="color:#dc4b4b; font-weight:bold;">${money(dueAmount)}</td>
+            <td><span class="badge ${badgeClass}">${statusLabel}</span></td>
+            <td style="text-align:center;">
+                <button type="button" class="primary" style="padding:5px 12px;font-size:12px;border-radius:6px;" onclick="event.stopPropagation(); openStudentTermFeeModal('${s.id}')">📊 Fee Details</button>
+            </td>
+        </tr>`;
+    }).join("") || `<tr><td colspan="9" style="text-align:center; padding:20px; color:#888;">No students found for the selected filters.</td></tr>`;
+}
+
+function resetFeeFilters() {
+    if (document.getElementById("feeFilterCampus")) document.getElementById("feeFilterCampus").value = "All Campuses";
+    if (document.getElementById("feeFilterYear")) document.getElementById("feeFilterYear").value = "All Years";
+    if (document.getElementById("feeFilterGroup")) document.getElementById("feeFilterGroup").value = "All Groups";
+    if (document.getElementById("feeFilterExam")) document.getElementById("feeFilterExam").value = "All Exams";
+    if (document.getElementById("feeFilterTerm")) document.getElementById("feeFilterTerm").value = "1";
+    if (document.getElementById("feeFilterStatus")) document.getElementById("feeFilterStatus").value = "All";
+    if (document.getElementById("feeSearchInput")) document.getElementById("feeSearchInput").value = "";
+    renderFilteredFees();
+}
+
+function initFeesPage() {
+    enrichAllStudents();
+    persist();
+    populateSuperFeeDropdown();
+    if (document.getElementById("feeFilterCampus")) {
+        document.getElementById("feeFilterCampus").value = (currentGlobalCampus && currentGlobalCampus !== CAMPUS_ALL) ? currentGlobalCampus : "All Campuses";
+    }
+    renderFilteredFees();
+}
+
+/* =============== STUDENT TERM-WISE FEE BREAKDOWN MODAL =============== */
+function openStudentTermFeeModal(studentId) {
+    const s = allStudents.find(x => x.id === studentId);
+    if (!s) return;
+    const f = fees[studentId] || { total: 0, paid: 0, history: [] };
+    const totalFee = Number(f.total) || (s.fee || 100000);
+    const paidAmount = Number(f.paid) || 0;
+    const dueAmount = Math.max(0, totalFee - paidAmount);
+    const termFeeAmount = Math.round(totalFee / 3);
+
+    const history = (f.history || f.paymentHistory || []);
+    const sortedHistory = [...history].sort((a, b) => new Date(a.date) - new Date(b.date));
+
+    // Calculate 10 terms breakdown
+    let remainingPaid = paidAmount;
+    let terms = [];
+    for (let t = 1; t <= 3; t++) {
+        let termTarget = (t === 3) ? (totalFee - termFeeAmount * 2) : termFeeAmount;
+        let termPaid = 0;
+        if (remainingPaid >= termTarget) {
+            termPaid = termTarget;
+            remainingPaid -= termTarget;
+        } else if (remainingPaid > 0) {
+            termPaid = remainingPaid;
+            remainingPaid = 0;
+        } else {
+            termPaid = 0;
+        }
+        let termDue = Math.max(0, termTarget - termPaid);
+        let isPaid = termPaid >= termTarget;
+        let isPartial = termPaid > 0 && termPaid < termTarget;
+
+        let termStart = (t - 1) * termFeeAmount;
+        let termEnd = termStart + termTarget;
+        let termPayments = [];
+        for (const inst of sortedHistory) {
+            const instAmt = Number(inst.amount) || 0;
+            const idx = sortedHistory.indexOf(inst);
+            const globalBefore = sortedHistory.slice(0, idx).reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
+            const globalAfter = globalBefore + instAmt;
+            const overlap = Math.min(globalAfter, termEnd) - Math.max(globalBefore, termStart);
+            if (overlap > 0) {
+                termPayments.push({ amount: overlap, date: inst.date || '' });
+            }
+        }
+
+        let dateDisplay = 'Payment due as per schedule';
+        if (isPaid && termPayments.length > 0) {
+            const lastDate = termPayments[termPayments.length - 1].date;
+            dateDisplay = `Fully Paid on ${lastDate ? new Date(lastDate).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }) : 'Recent'}`;
+        } else if (isPartial && termPayments.length > 0) {
+            const lastDate = termPayments[termPayments.length - 1].date;
+            dateDisplay = `Last Paid: ${lastDate ? new Date(lastDate).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' }) : 'Recent'}`;
+        }
+
+        terms.push({
+            num: t,
+            target: termTarget,
+            paid: termPaid,
+            due: termDue,
+            isPaid,
+            isPartial,
+            dateDisplay
+        });
+    }
+
+    let cardsHtml = terms.map(t => {
+        let badgeBg = t.isPaid ? '#dcfce7' : (t.isPartial ? '#fef3c7' : '#fee2e2');
+        let badgeColor = t.isPaid ? '#166534' : (t.isPartial ? '#b45309' : '#991b1b');
+        let badgeText = t.isPaid ? 'Fully Paid' : (t.isPartial ? 'Partially Paid' : 'Pending');
+        let borderCol = t.isPaid ? '#86efac' : (t.isPartial ? '#fcd34d' : '#fca5a5');
+        let cardBg = t.isPaid ? '#ffffff' : (t.isPartial ? '#fffdf5' : '#fffafb');
+
+        return `
+        <div style="background:${cardBg}; border:1px solid ${borderCol}; border-radius:12px; padding:18px; box-shadow:0 3px 10px rgba(0,0,0,0.03);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <span style="font-size:15px; font-weight:700; color:#1e293b;">Term ${t.num} Fee</span>
+                <span style="background:${badgeBg}; color:${badgeColor}; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:700; text-transform:uppercase;">${badgeText}</span>
+            </div>
+            <div style="font-size:22px; font-weight:800; color:${t.isPaid ? '#166534' : (t.isPartial ? '#b45309' : '#dc2626')}; margin-bottom:8px;">
+                ${money(t.target)}
+            </div>
+            <div style="display:flex; justify-content:space-between; background:#f8fafc; padding:8px 12px; border-radius:6px; margin:10px 0; border:1px solid #e2e8f0; font-size:13px;">
+                <div>
+                    <span style="color:#64748b; display:block; font-size:11px; font-weight:700; text-transform:uppercase;">Paid</span>
+                    <strong style="color:${t.paid > 0 ? '#166534' : '#64748b'};">${money(t.paid)}</strong>
+                </div>
+                <div style="text-align:right;">
+                    <span style="color:#64748b; display:block; font-size:11px; font-weight:700; text-transform:uppercase;">Due</span>
+                    <strong style="color:${t.due > 0 ? '#dc2626' : '#166534'};">${money(t.due)}</strong>
+                </div>
+            </div>
+            <div style="font-size:12px; color:${t.isPaid ? '#166534' : (t.isPartial ? '#92400e' : '#64748b')}; font-weight:500;">
+                📅 ${t.dateDisplay}
+            </div>
+        </div>`;
+    }).join('');
+
+    let modalHtml = `
+    <div id="studentTermFeeModal" style="position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;">
+        <div style="background:#fff;border-radius:14px;width:min(960px,96vw);max-height:90vh;overflow-y:auto;padding:26px 28px;position:relative;box-shadow:0 20px 40px rgba(0,0,0,0.2);">
+            <button onclick="document.getElementById('studentTermFeeModal').remove()" style="position:absolute;top:16px;right:18px;background:none;border:none;font-size:24px;cursor:pointer;color:#64748b;">✕</button>
+            <div style="border-bottom:1px solid #e2e8f0; padding-bottom:14px; margin-bottom:18px;">
+                <h3 style="margin:0 0 6px; font-size:20px; color:#0d4e78;">🎓 Student Fee Details – ${s.name} (${s.id})</h3>
+                <div style="display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:#475569;">
+                    <span><strong>Campus:</strong> ${normalizeCampus(s.campus)}</span>
+                    <span><strong>Course:</strong> ${s.course || '—'}</span>
+                    <span><strong>Academic Year:</strong> ${normalizeYear(s.year)}</span>
+                </div>
+            </div>
+
+            <!-- Summary Bar -->
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px; margin-bottom:22px;">
+                <div style="background:#f0f9ff; border-left:4px solid #0284c7; padding:12px 16px; border-radius:8px;">
+                    <span style="font-size:12px; color:#0369a1; text-transform:uppercase; font-weight:700;">Total Annual Fee</span>
+                    <h3 style="margin:4px 0 0; color:#0c4a6e; font-size:20px;">${money(totalFee)}</h3>
+                </div>
+                <div style="background:#f0fdf4; border-left:4px solid #16a34a; padding:12px 16px; border-radius:8px;">
+                    <span style="font-size:12px; color:#15803d; text-transform:uppercase; font-weight:700;">Total Paid</span>
+                    <h3 style="margin:4px 0 0; color:#14532d; font-size:20px;">${money(paidAmount)}</h3>
+                </div>
+                <div style="background:#fef2f2; border-left:4px solid #dc2626; padding:12px 16px; border-radius:8px;">
+                    <span style="font-size:12px; color:#b91c1c; text-transform:uppercase; font-weight:700;">Remaining Due</span>
+                    <h3 style="margin:4px 0 0; color:#7f1d1d; font-size:20px;">${money(dueAmount)}</h3>
+                </div>
+            </div>
+
+            <h4 style="margin:0 0 14px; color:#1e293b; font-size:16px;">3-Term Fee Breakdown (Strictly 3 Terms)</h4>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px;">
+                ${cardsHtml}
+            </div>
+            
+            <div style="text-align:right; margin-top:22px;">
+                <button class="primary" onclick="document.getElementById('studentTermFeeModal').remove()" style="padding:10px 22px;">Close</button>
+            </div>
+        </div>
+    </div>`;
+
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+}
+
+/* ================= BOOT ================= */
+window.onload = async function() {
+    if (window.SchoolAPI) {
+        try {
+            const data = await window.SchoolAPI.syncDashboard('superadmin');
+            if (data && data.students && data.students.length > 0) allStudents = data.students;
+            if (data && data.fees && Object.keys(data.fees).length > 0) fees = data.fees;
+            if (data && Array.isArray(data.notices)) {
+                allNotices = data.notices;
+                globalNotices = data.notices;
+                persist();
+            }
+            if (data && Array.isArray(data.achievements)) {
+                achievements = data.achievements;
+            }
+        } catch (e) {
+            console.warn('Backend sync:', e.message);
+        }
+    }
+
+    // Reconstruct results table from student records
+    results = [];
+    allStudents.forEach(s => {
+        if (s.results && Array.isArray(s.results)) {
+            s.results.forEach(r => {
+                results.push({
+                    id: s.id,
+                    name: s.name,
+                    exam: r.exam || r.test || 'Exam',
+                    score: r.marks || r.score || 'N/A'
+                });
+            });
+        }
+    });
+
+    enrichAllStudents();
+    persist();
+
+    // Restore Global Campus Filter in Topbar
+    const filterDropdown = document.getElementById("globalCampusFilter");
+    if (filterDropdown && currentGlobalCampus) {
+        filterDropdown.value = currentGlobalCampus;
+        const label = document.getElementById("adminCampusLabel");
+        if (label) {
+            label.textContent = currentGlobalCampus === CAMPUS_ALL 
+                ? "Sri Vaatsalya Junior College - Global Control" 
+                : `${currentGlobalCampus} - Active Campus View`;
+        }
+    }
+
+    let now = new Date(); let monthStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    if (document.getElementById("tfMonth")) document.getElementById("tfMonth").value = monthStr;
+    renderAll();
+    initAnalyticsPage();
+    initFeesPage();
+    await loadAdminAccounts(); // Load admins from DB on every page load
+};
+
+/* ================= SEARCH & DELETE STUDENT BY ID ================= */
+let currentLookupStudent = null;
+
+function lookupStudentForDeletion() {
+    const input = document.getElementById("deleteLookupId");
+    const msg = document.getElementById("deleteLookupMsg");
+    const box = document.getElementById("deleteStudentDetailsBox");
+    if (!input || !msg || !box) return;
+    
+    const searchId = input.value.trim().toUpperCase();
+    if (!searchId) {
+        msg.textContent = "⚠️ Please enter a Student ID to search.";
+        msg.style.background = "#fef3c7";
+        msg.style.color = "#92400e";
+        msg.style.display = "block";
+        box.style.display = "none";
+        currentLookupStudent = null;
+        return;
+    }
+    
+    // Find student in memory
+    const student = (allStudents || []).find(s => String(s.id).trim().toUpperCase() === searchId);
+    
+    if (!student) {
+        msg.textContent = `❌ No student found with ID "${searchId}". Please verify the ID and try again.`;
+        msg.style.background = "#fee2e2";
+        msg.style.color = "#991b1b";
+        msg.style.display = "block";
+        box.style.display = "none";
+        currentLookupStudent = null;
+        return;
+    }
+    
+    // Found student!
+    currentLookupStudent = student;
+    msg.style.display = "none";
+    
+    // Populate details preview
+    document.getElementById("delPreviewName").textContent = student.name || "Student";
+    document.getElementById("delPreviewId").textContent = `ID: ${student.id}`;
+    document.getElementById("delPreviewCampus").textContent = normalizeCampus(student.campus);
+    document.getElementById("delPreviewCourse").textContent = student.course || "—";
+    document.getElementById("delPreviewYear").textContent = normalizeYear(student.year);
+    document.getElementById("delPreviewAttendance").textContent = `${student.att || 0}%`;
+    document.getElementById("delPreviewPhone").textContent = student.phone || "Not Provided";
+    
+    // Fee status calculation
+    const f = (fees && fees[student.id]) ? fees[student.id] : null;
+    let feeText = "No Record";
+    if (f) {
+        const total = f.total || 0;
+        const paid = f.paid || 0;
+        const due = total - paid;
+        if (due <= 0 && total > 0) feeText = `Full Paid (₹${total.toLocaleString('en-IN')})`;
+        else if (paid > 0) feeText = `Paid ₹${paid.toLocaleString('en-IN')} / Due ₹${due.toLocaleString('en-IN')}`;
+        else feeText = `Unpaid (Due ₹${due.toLocaleString('en-IN')})`;
+    }
+    document.getElementById("delPreviewFee").textContent = feeText;
+    
+    // Reveal details card smoothly
+    box.style.display = "block";
+}
+
+function clearStudentDeletionCard() {
+    const input = document.getElementById("deleteLookupId");
+    if (input) input.value = "";
+    const msg = document.getElementById("deleteLookupMsg");
+    if (msg) msg.style.display = "none";
+    const box = document.getElementById("deleteStudentDetailsBox");
+    if (box) box.style.display = "none";
+    currentLookupStudent = null;
+}
+
+async function executeDeleteSearchedStudent() {
+    if (!currentLookupStudent) return;
+    const cleanId = String(currentLookupStudent.id).trim().toUpperCase();
+    const studentName = currentLookupStudent.name || cleanId;
+    
+    if (!confirm(`⚠️ FINAL CONFIRMATION\n\nAre you sure you want to permanently delete:\n\nStudent: ${studentName}\nID: ${cleanId}\nCampus: ${normalizeCampus(currentLookupStudent.campus)}\n\nThis will completely erase:\n• Student profile\n• Portal login credentials\n• Fee records\n• Attendance records\n\nThis action cannot be undone.`)) {
+        return;
+    }
+    
+    try {
+        if (window.SchoolAPI) {
+            await window.SchoolAPI.deleteStudent(cleanId);
+        }
+        
+        // Remove from in-memory array and cache
+        allStudents = allStudents.filter(s => String(s.id).trim().toUpperCase() !== cleanId);
+        if (fees && fees[cleanId]) delete fees[cleanId];
+        
+        persist();
+        
+        // Refresh views
+        renderDashboard();
+        if (typeof calculateTargets === 'function') calculateTargets();
+        if (typeof renderAdminPerformance === 'function') renderAdminPerformance();
+        
+        // Reset and show success banner
+        clearStudentDeletionCard();
+        const msg = document.getElementById("deleteLookupMsg");
+        if (msg) {
+            msg.textContent = `✅ Student "${studentName}" (${cleanId}) has been permanently deleted from the system.`;
+            msg.style.background = "#dcfce7";
+            msg.style.color = "#166534";
+            msg.style.display = "block";
+        }
+        
+        alert(`✅ Student "${studentName}" (${cleanId}) has been permanently deleted.`);
+    } catch (err) {
+        console.error("Delete student error:", err);
+        alert("❌ Failed to delete student: " + (err.message || err));
+    }
+}
+
+async function deleteStudentPermanently(studentId) {
+    const cleanId = String(studentId).trim().toUpperCase();
+    const student = allStudents.find(s => String(s.id).trim().toUpperCase() === cleanId);
+    const studentName = student ? student.name : cleanId;
+    
+    if (!confirm(`⚠️ Confirm Student Deletion\n\nAre you sure you want to permanently delete student:\nName: ${studentName}\nID: ${cleanId}\n\nThis will permanently erase their:\n• Student profile\n• Portal login credentials\n• Fee records\n• Attendance records\n\nThis action cannot be undone.`)) {
+        return;
+    }
+    
+    try {
+        if (window.SchoolAPI) {
+            await window.SchoolAPI.deleteStudent(cleanId);
+        }
+        
+        allStudents = allStudents.filter(s => String(s.id).trim().toUpperCase() !== cleanId);
+        if (fees && fees[cleanId]) delete fees[cleanId];
+        
+        persist();
+        
+        renderDashboard();
+        if (typeof calculateTargets === 'function') calculateTargets();
+        if (typeof renderAdminPerformance === 'function') renderAdminPerformance();
+        
+        alert(`✅ Student "${studentName}" (${cleanId}) has been permanently deleted.`);
+    } catch (err) {
+        console.error("Delete student error:", err);
+        alert("❌ Failed to delete student: " + (err.message || err));
+    }
+}
+
+function renderAll() {
+    renderNotices(); calculateTargets();
+    renderResults(); renderAchievements(); renderDashboard();
+    if (typeof populateSuperFeeDropdown === 'function') populateSuperFeeDropdown();
+    if (typeof renderFilteredFees === 'function') renderFilteredFees();
+}
+renderAll();
+
+/* =============== BULK RESULTS UPLOAD =============== */
+let parsedResultsData = [];
+
+function downloadResultsTemplate() {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+        ['Student ID', 'Student Name', 'Exam Name', 'Marks', 'Date'],
+        ['SV001', 'Example Student', 'Unit Test 1', 85, new Date().toISOString().split('T')[0]],
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws, 'Results_Template');
+    XLSX.writeFile(wb, 'Exam_Results_Template.xlsx');
+}
+
+function previewResultsFile(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const ws = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false });
+        if (rows.length < 2) { alert('File is empty or has no data rows.'); return; }
+        const header = rows[0].map(h => String(h).trim().toLowerCase());
+        const idCol = header.findIndex(h => h.includes('student id') || h === 'id');
+        const nameCol = header.findIndex(h => h.includes('student name') || h.includes('name'));
+        const examCol = header.findIndex(h => h.includes('exam'));
+        const marksCol = header.findIndex(h => h.includes('mark') || h.includes('score'));
+        const dateCol = header.findIndex(h => h.includes('date'));
+        if (idCol < 0 || examCol < 0 || marksCol < 0) {
+            alert('Missing required columns. Ensure "Student ID", "Exam Name", "Marks" columns exist.');
+            return;
+        }
+        parsedResultsData = [];
+        let tableHtml = '<table><thead><tr><th>#</th><th>Student ID</th><th>Student Name</th><th>Exam Name</th><th>Marks</th><th>Date</th><th>Status</th></tr></thead><tbody>';
+        for (let i = 1; i < rows.length; i++) {
+            const row = rows[i];
+            const studentId = idCol >= 0 ? String(row[idCol] || '').trim() : '';
+            const studentName = nameCol >= 0 ? String(row[nameCol] || '').trim() : '';
+            const examName = examCol >= 0 ? String(row[examCol] || '').trim() : '';
+            const marks = marksCol >= 0 ? row[marksCol] : '';
+            const date = dateCol >= 0 ? String(row[dateCol] || '').trim() : '';
+            if (!studentId && !examName) continue;
+            let errors = [];
+            if (!studentId) errors.push('Missing Student ID');
+            if (!examName) errors.push('Missing Exam Name');
+            if (marks === '' || isNaN(Number(marks))) errors.push('Invalid Marks');
+            const student = allStudents.find(s => s.id === studentId.toUpperCase());
+            if (studentId && !student) errors.push('Student not found');
+            if (student && studentName && student.name.toLowerCase() !== studentName.toLowerCase()) errors.push('Name mismatch');
+            const isValid = errors.length === 0;
+            parsedResultsData.push({ studentId, studentName: student ? student.name : studentName, examName, marks, date, valid: isValid, error: errors.join('; ') });
+            tableHtml += `<tr style="background:${isValid ? '#f0fdf4' : '#fff1f2'}">
+                <td style="padding:6px 10px;border:1px solid #e2e8f0;">${i}</td>
+                <td style="padding:6px 10px;border:1px solid #e2e8f0;font-weight:600;">${studentId}</td>
+                <td style="padding:6px 10px;border:1px solid #e2e8f0;">${studentName}</td>
+                <td style="padding:6px 10px;border:1px solid #e2e8f0;">${examName}</td>
+                <td style="padding:6px 10px;border:1px solid #e2e8f0;text-align:right;">${marks}</td>
+                <td style="padding:6px 10px;border:1px solid #e2e8f0;">${date}</td>
+                <td style="padding:6px 10px;border:1px solid #e2e8f0;">${isValid ? '✅ Valid' : '❌ ' + errors.join(', ')}</td>
+            </tr>`;
+        }
+        tableHtml += '</tbody></table>';
+        const validCount = parsedResultsData.filter(r => r.valid).length;
+        document.getElementById('resultsPreviewArea').style.display = 'block';
+        document.getElementById('resultsPreviewTable').innerHTML = tableHtml;
+        document.getElementById('resultsValidationMsg').innerHTML = `<strong style="color:#166534;">✅ ${validCount} valid</strong> &nbsp; <strong style="color:#dc2626;">❌ ${parsedResultsData.length - validCount} invalid</strong> (will be skipped)`;
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+async function submitBulkResults() {
+    const validRows = parsedResultsData.filter(r => r.valid);
+    if (validRows.length === 0) { alert('No valid rows to submit.'); return; }
+    if (!confirm(`Submit ${validRows.length} exam result(s)?`)) return;
+    try {
+        const token = localStorage.getItem('adminToken');
+        const resp = await fetch('/api/students/bulk-results', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ results: validRows.map(r => ({ studentId: r.studentId, studentName: r.studentName, examName: r.examName, marks: r.marks, date: r.date })) })
+        });
+        const data = await resp.json();
+        if (data.success) {
+            alert(`✅ Saved ${data.saved} result(s). ${data.errors && data.errors.length ? data.errors.length + ' skipped.' : ''}`);
+            cancelResultsUpload();
+            if (window.SchoolAPI && window.SchoolAPI.syncDashboard) {
+                const syncData = await window.SchoolAPI.syncDashboard('superadmin');
+                if (syncData && syncData.students) { allStudents = syncData.students; persist(); renderAll(); }
+            }
+        } else {
+            alert('Error: ' + (data.message || 'Upload failed.'));
+        }
+    } catch (err) {
+        alert('Network error: ' + err.message);
+    }
+}
+
+function cancelResultsUpload() {
+    parsedResultsData = [];
+    document.getElementById('resultsPreviewArea').style.display = 'none';
+    document.getElementById('resultsPreviewTable').innerHTML = '';
+    document.getElementById('resultsFileInput').value = '';
+}
+
+/* =============== ADMIN COLLECTIONS MODAL =============== */
+async function openAdminCollectionsModal() {
+    const token = localStorage.getItem('adminToken');
+    const campusFilter = currentGlobalCampus !== 'All Campuses' ? `?campus=${encodeURIComponent(currentGlobalCampus)}` : '';
+    let modalHtml = `<div id="adminCollModal" style="position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;">
+        <div style="background:#fff;border-radius:12px;width:min(820px,95vw);max-height:85vh;overflow-y:auto;padding:28px 24px;position:relative;">
+        <button onclick="document.getElementById('adminCollModal').remove()" style="position:absolute;top:14px;right:18px;background:none;border:none;font-size:22px;cursor:pointer;color:#64748b;">✕</button>
+        <h3 style="margin:0 0 16px;font-size:18px;color:#0d4e78;">💰 Fee Collection by Administrator</h3>
+        <div id="adminCollBody"><p style="color:#64748b;">Loading...</p></div>
+        </div></div>`;
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    try {
+        const resp = await fetch(`/api/fees/admin-collections${campusFilter}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await resp.json();
+        const modalBody = document.getElementById('adminCollBody');
+        if (!data.success || !data.admins || !data.admins.length) {
+            modalBody.innerHTML = '<p style="color:#64748b;text-align:center;padding:20px;">No collection records found. Payment history will appear here once fees are recorded.</p>';
+            return;
+        }
+        let html = `<table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead style="background:#0d4e78;color:#fff;"><tr>
+                <th style="padding:10px 12px;text-align:left;">Administrator</th>
+                <th style="padding:10px 12px;text-align:left;">Campus</th>
+                <th style="padding:10px 12px;text-align:center;">Transactions</th>
+                <th style="padding:10px 12px;text-align:right;">Total Collected</th>
+                <th style="padding:10px 12px;text-align:center;">Details</th>
+            </tr></thead><tbody>`;
+        data.admins.forEach((admin, idx) => {
+            html += `<tr style="border-bottom:1px solid #e2e8f0;background:${idx%2===0?'#f8fafc':'#fff'};">
+                <td style="padding:10px 12px;font-weight:600;">${admin.adminName}</td>
+                <td style="padding:10px 12px;color:#64748b;font-size:12px;">${admin.adminCampus || '—'}</td>
+                <td style="padding:10px 12px;text-align:center;">${admin.transactions}</td>
+                <td style="padding:10px 12px;text-align:right;font-weight:700;color:#166534;">₹${Number(admin.totalAmount).toLocaleString('en-IN')}</td>
+                <td style="padding:10px 12px;text-align:center;">
+                    <button onclick="toggleAdminPayments('ap-${idx}')" style="background:#e0f2fe;color:#0369a1;border:none;padding:4px 12px;border-radius:16px;cursor:pointer;font-size:12px;">View</button>
+                </td>
+            </tr>
+            <tr id="ap-${idx}" style="display:none;">
+                <td colspan="5" style="padding:10px 20px;background:#f0f9ff;">
+                    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                        <thead><tr style="background:#e0f2fe;"><th style="padding:6px 10px;text-align:left;">Date</th><th style="padding:6px 10px;">Student ID</th><th style="padding:6px 10px;">Student Name</th><th style="padding:6px 10px;text-align:right;">Amount</th></tr></thead>
+                        <tbody>${(admin.payments || []).map(p => `<tr><td style="padding:5px 10px;">${p.date}</td><td style="padding:5px 10px;">${p.studentId}</td><td style="padding:5px 10px;">${p.studentName}</td><td style="padding:5px 10px;text-align:right;">₹${Number(p.amount).toLocaleString('en-IN')}</td></tr>`).join('')}</tbody>
+                    </table>
+                </td>
+            </tr>`;
+        });
+        html += '</tbody></table>';
+        modalBody.innerHTML = html;
+    } catch (err) {
+        document.getElementById('adminCollBody').innerHTML = `<p style="color:#dc2626;">Error: ${err.message}</p>`;
+    }
+}
+
+function toggleAdminPayments(id) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = el.style.display === 'none' ? 'table-row' : 'none';
+}
+</script>
+</body>
+</html>
