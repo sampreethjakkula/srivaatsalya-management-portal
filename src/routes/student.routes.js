@@ -69,10 +69,29 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
     let createdCount = 0;
     const defaultHashedPass = await bcrypt.hash('pass123', 10);
 
-    for (const s of rawStudents) {
-      if (!s.id || !s.name) continue;
+    const validRows = rawStudents.filter(s => s && s.id && s.name);
+    const cleanIds = [...new Set(validRows.map(s => String(s.id).trim().toUpperCase()))];
+
+    // Batch-fetch existing students, users, and fees in 3 queries instead of N*6 sequential queries
+    const [existingStudents, existingUsers, existingFees] = await Promise.all([
+      Students.find({ id: { $in: cleanIds } }),
+      Users.find({ username: { $in: cleanIds } }),
+      Fees.find({ studentId: { $in: cleanIds } })
+    ]);
+
+    const studentMap = new Map(existingStudents.map(s => [String(s.id).trim().toUpperCase(), s]));
+    const userMap = new Map(existingUsers.map(u => [String(u.username).trim().toUpperCase(), u]));
+    const feeMap = new Map(existingFees.map(f => [String(f.studentId).trim().toUpperCase(), f]));
+
+    const studentBulkOps = [];
+    const userBulkOps = [];
+    const feeBulkOps = [];
+    const nedbOps = [];
+    const passHashCache = new Map();
+
+    for (const s of validRows) {
       const cleanId = String(s.id).trim().toUpperCase();
-      const studentPassword = s.pass || 'pass123';
+      const studentPassword = s.pass ? String(s.pass).trim() : 'pass123';
 
       // Campus enforcement: Regular admins can ONLY import into their assigned campus!
       const assignedCampus = req.user.role === 'superadmin'
@@ -83,10 +102,11 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
         ? String(s.course).trim().replace(/\bAP\s+EAPCET\b/gi, 'EAPCET').replace(/\beapset\b/gi, 'EAPCET')
         : '';
 
+      const nowIso = new Date().toISOString();
       const providedFields = {
         id: cleanId,
         name: String(s.name).trim(),
-        updatedAt: new Date().toISOString()
+        updatedAt: nowIso
       };
       if (assignedCampus) providedFields.campus = assignedCampus;
       if (cleanCourse) providedFields.course = cleanCourse;
@@ -102,14 +122,16 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
       if (s.pass !== undefined && String(s.pass).trim() !== '') providedFields.pass = String(s.pass).trim();
       if (Array.isArray(s.results)) providedFields.results = s.results;
 
-      // 1. Insert or update Student (only updating fields present in CSV; leaving omitted fields blank on new insert)
-      const existingStudent = await Students.findOne({ id: cleanId });
+      const existingStudent = studentMap.get(cleanId);
+      if (existingStudent && req.user.role === 'admin' && !isSameCampus(existingStudent.campus, req.user.campus)) {
+        continue; // skip overwriting other campus student
+      }
+
       if (existingStudent) {
-        // If regular admin, ensure existing student also belongs to their campus
-        if (req.user.role === 'admin' && !isSameCampus(existingStudent.campus, req.user.campus)) {
-          continue; // skip overwriting other campus student
-        }
-        await Students.update({ id: cleanId }, { $set: providedFields });
+        studentBulkOps.push({
+          updateOne: { filter: { id: cleanId }, update: { $set: providedFields } }
+        });
+        nedbOps.push(() => Students.update({ id: cleanId }, { $set: providedFields }));
       } else {
         const newStudentDoc = {
           id: cleanId,
@@ -127,34 +149,50 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
           att: providedFields.att !== undefined ? providedFields.att : null,
           pass: studentPassword,
           results: Array.isArray(s.results) ? s.results : [],
-          createdAt: new Date().toISOString(),
-          updatedAt: providedFields.updatedAt
+          createdAt: nowIso,
+          updatedAt: nowIso
         };
-        await Students.insert(newStudentDoc);
+        studentBulkOps.push({
+          updateOne: { filter: { id: cleanId }, update: { $setOnInsert: newStudentDoc }, upsert: true }
+        });
+        nedbOps.push(() => Students.insert(newStudentDoc));
       }
 
       const displayName = providedFields.name;
       const displayCampus = assignedCampus || (existingStudent && existingStudent.campus) || '';
 
-      // 2. Ensure Login Account (User) exists and can authenticate
-      const userDoc = await Users.findOne({ username: cleanId });
+      // 2. Ensure Login Account (User) exists
+      const userDoc = userMap.get(cleanId);
       if (!userDoc) {
-        const hashedPassword = studentPassword === 'pass123' ? defaultHashedPass : await bcrypt.hash(studentPassword, 10);
-        await Users.insert({
+        let hashedPassword = defaultHashedPass;
+        if (studentPassword !== 'pass123') {
+          if (!passHashCache.has(studentPassword)) {
+            passHashCache.set(studentPassword, await bcrypt.hash(studentPassword, 10));
+          }
+          hashedPassword = passHashCache.get(studentPassword);
+        }
+        const newUserDoc = {
           username: cleanId,
           password: hashedPassword,
           role: 'student',
           name: displayName,
           campus: displayCampus,
           studentId: cleanId,
-          createdAt: new Date().toISOString()
+          createdAt: nowIso
+        };
+        userBulkOps.push({
+          updateOne: { filter: { username: cleanId }, update: { $setOnInsert: newUserDoc }, upsert: true }
         });
-      } else {
-        // Ensure student has a valid hashed password
-        if (s.pass && s.pass !== 'pass123') {
-          const updatedHashed = await bcrypt.hash(s.pass, 10);
-          await Users.update({ username: cleanId }, { $set: { password: updatedHashed } });
+        nedbOps.push(() => Users.insert(newUserDoc));
+      } else if (s.pass && s.pass !== 'pass123') {
+        if (!passHashCache.has(studentPassword)) {
+          passHashCache.set(studentPassword, await bcrypt.hash(studentPassword, 10));
         }
+        const updatedHashed = passHashCache.get(studentPassword);
+        userBulkOps.push({
+          updateOne: { filter: { username: cleanId }, update: { $set: { password: updatedHashed } } }
+        });
+        nedbOps.push(() => Users.update({ username: cleanId }, { $set: { password: updatedHashed } }));
       }
 
       // 3. Ensure Fee profile exists (use CSV totalFee if provided, otherwise 0)
@@ -165,9 +203,9 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
       const parsedCsvFee = feeMatch ? Number(feeMatch[0]) : 0;
       const targetTotalFee = !isNaN(parsedCsvFee) && parsedCsvFee > 0 ? parsedCsvFee : 0;
 
-      const feeDoc = await Fees.findOne({ studentId: cleanId });
+      const feeDoc = feeMap.get(cleanId);
       if (!feeDoc) {
-        await Fees.insert({
+        const newFeeDoc = {
           studentId: cleanId,
           studentName: displayName,
           course: cleanCourse || (existingStudent && existingStudent.course) || '',
@@ -177,29 +215,48 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
           dueAmount: targetTotalFee,
           status: 'Pending',
           paymentHistory: [],
-          updatedAt: new Date().toISOString()
+          updatedAt: nowIso
+        };
+        feeBulkOps.push({
+          updateOne: { filter: { studentId: cleanId }, update: { $setOnInsert: newFeeDoc }, upsert: true }
         });
+        nedbOps.push(() => Fees.insert(newFeeDoc));
       } else if (targetTotalFee > 0) {
         const existingPaid = Number(feeDoc.paidAmount ?? feeDoc.paid ?? 0);
         const newDue = Math.max(0, targetTotalFee - existingPaid);
         const newStatus = existingPaid === 0 ? 'Pending' : existingPaid >= targetTotalFee ? 'Paid' : 'Partial';
-        await Fees.update(
-          { studentId: cleanId },
-          {
-            $set: {
-              studentName: displayName,
-              course: cleanCourse || (existingStudent && existingStudent.course) || '',
-              year: providedFields.year || (existingStudent && existingStudent.year) || '',
-              totalFee: targetTotalFee,
-              dueAmount: newDue,
-              status: newStatus,
-              updatedAt: new Date().toISOString()
-            }
-          }
-        );
+        const feeUpdateFields = {
+          studentName: displayName,
+          course: cleanCourse || (existingStudent && existingStudent.course) || '',
+          year: providedFields.year || (existingStudent && existingStudent.year) || '',
+          totalFee: targetTotalFee,
+          dueAmount: newDue,
+          status: newStatus,
+          updatedAt: nowIso
+        };
+        feeBulkOps.push({
+          updateOne: { filter: { studentId: cleanId }, update: { $set: feeUpdateFields } }
+        });
+        nedbOps.push(() => Fees.update({ studentId: cleanId }, { $set: feeUpdateFields }));
       }
 
       createdCount++;
+    }
+
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState === 1) {
+      const StudentModel = require('../models/Student');
+      const UserModel = require('../models/User');
+      const FeeModel = require('../models/Fee');
+      await Promise.all([
+        studentBulkOps.length ? StudentModel.bulkWrite(studentBulkOps, { ordered: false }) : Promise.resolve(),
+        userBulkOps.length ? UserModel.bulkWrite(userBulkOps, { ordered: false }) : Promise.resolve(),
+        feeBulkOps.length ? FeeModel.bulkWrite(feeBulkOps, { ordered: false }) : Promise.resolve()
+      ]);
+    } else {
+      for (const op of nedbOps) {
+        await op();
+      }
     }
 
     res.json({

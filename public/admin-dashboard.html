@@ -1624,6 +1624,20 @@ async function importFeeExcel(event) {
                 return;
             }
 
+            // Sync latest students & fees from MongoDB before matching CSV IDs
+            if (window.SchoolAPI) {
+                try {
+                    const [cloudStudents, cloudFees] = await Promise.all([
+                        window.SchoolAPI.getStudents(),
+                        window.SchoolAPI.getFees()
+                    ]);
+                    if (Array.isArray(cloudStudents)) allStudents = cloudStudents;
+                    if (cloudFees) fees = cloudFees;
+                } catch (syncErr) {
+                    console.warn("Pre-import sync warning:", syncErr);
+                }
+            }
+
             const updates = [];
             const seen = new Set();
             const invalidRows = [];
