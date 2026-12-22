@@ -1658,23 +1658,24 @@ async function importFeeExcel(event) {
 
                 if (isAddFeeMode) {
                     const rawAmt = String(row[addFeeCol] ?? "").trim();
-                    if (rawAmt === "") { skippedZeroCount++; continue; }
-                    const m = rawAmt.replace(/,/g, "").match(/\d+(?:\.\d+)?/);
-                    const addAmount = m ? Number(m[0]) : NaN;
+                    let addAmount = 0;
+                    if (rawAmt !== "") {
+                        const m = rawAmt.replace(/,/g, "").match(/\d+(?:\.\d+)?/);
+                        addAmount = m ? Number(m[0]) : NaN;
+                    }
                     if (!Number.isFinite(addAmount) || addAmount < 0) {
                         invalidRows.push(`Row ${i + 1}: Invalid Add Fee Amount "${rawAmt}" for ${id}`);
                         continue;
                     }
-                    if (addAmount === 0) { skippedZeroCount++; continue; }
 
                     const f = fees[student.id] || { total: Number(student.totalFee || 0), paid: 0 };
                     const existingTotal = Number(f.total || student.totalFee || 0);
                     const existingPaid = Number(f.paid || 0);
-                    if (existingTotal <= 0) {
+                    if (addAmount > 0 && existingTotal <= 0) {
                         invalidRows.push(`Row ${i + 1}: ${id} has ₹0 Total Annual Fee (Administrator must set Total Fee first)`);
                         continue;
                     }
-                    if (existingPaid + addAmount > existingTotal) {
+                    if (addAmount > 0 && existingPaid + addAmount > existingTotal) {
                         invalidRows.push(`Row ${i + 1}: ${id} amount ₹${addAmount} exceeds remaining due ₹${Math.max(0, existingTotal - existingPaid)}`);
                         continue;
                     }
@@ -1691,10 +1692,10 @@ async function importFeeExcel(event) {
             }
 
             if (!updates.length) {
-                alert("No valid non-zero fee rows found to update.\n" + invalidRows.slice(0, 10).join("\n"));
+                alert("No valid fee rows found to update.\n" + invalidRows.slice(0, 10).join("\n"));
                 return;
             }
-            if (!confirm(`Add/update fee records for ${updates.length} students?` + (skippedZeroCount ? ` (${skippedZeroCount} zero/blank rows will be skipped)` : ""))) return;
+            if (!confirm(`Update fee records for ${updates.length} students?` + (invalidRows.length ? ` (${invalidRows.length} invalid/skipped rows)` : ""))) return;
 
             let saved = 0;
             try {
@@ -1739,8 +1740,7 @@ async function importFeeExcel(event) {
             persist();
             renderAll();
             alert(`✅ Fee upload completed. Successfully updated ${saved} student(s).` +
-                (skippedZeroCount ? `\nSkipped ${skippedZeroCount} zero/blank row(s).` : "") +
-                (invalidRows.length ? `\n\nSkipped/failed rows:\n${invalidRows.slice(0, 12).join("\n")}` : ""));
+                (invalidRows.length ? `\n\nSkipped/failed rows (${invalidRows.length}):\n${invalidRows.slice(0, 12).join("\n")}` : ""));
         } catch (err) {
             console.error("Fee Excel import error:", err);
             alert("Failed to read fee Excel file: " + err.message);

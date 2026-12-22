@@ -219,17 +219,19 @@ router.post('/bulk-payment', protect, authorize('admin', 'superadmin'), async (r
       let newPaid = current.paid;
       const newHistory = Array.isArray(current.history) ? [...current.history] : [];
 
-      if (item.addPayment !== undefined && Number(item.addPayment) > 0) {
+      if (item.addPayment !== undefined && Number(item.addPayment) >= 0) {
         const addAmt = Number(item.addPayment);
         newPaid = current.paid + addAmt;
-        newHistory.push({
-          amount:      addAmt,
-          date:        new Date().toISOString().split('T')[0],
-          receiptNo:   item.receiptNo || `REC-${Date.now().toString().slice(-6)}`,
-          notes:       item.notes || 'Bulk CSV Fee Payment',
-          collectedBy: req.user.username || req.user.name || 'Admin',
-          adminCampus: req.user.campus || ''
-        });
+        if (addAmt > 0) {
+          newHistory.push({
+            amount:      addAmt,
+            date:        new Date().toISOString().split('T')[0],
+            receiptNo:   item.receiptNo || `REC-${Date.now().toString().slice(-6)}`,
+            notes:       item.notes || 'Bulk CSV Fee Payment',
+            collectedBy: req.user.username || req.user.name || 'Admin',
+            adminCampus: req.user.campus || ''
+          });
+        }
       } else if (item.paid !== undefined) {
         newPaid = Number(item.paid);
       } else {
