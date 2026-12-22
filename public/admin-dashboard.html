@@ -283,7 +283,7 @@ main{margin-left:65px;width:calc(100% - 65px);padding:12px}
         <datalist id="feeStudentOptions"></datalist>
         <div id="feeCurrentSummary" style="display:none; background:#f0f5f8; border:1px solid #cbd5e1; border-radius:6px; padding:10px 12px; margin:8px 0 12px; font-size:13px; color:#164e70;"></div>
         <div class="formgrid">
-            <div><label>Total Annual Fee (₹)</label><input type="number" id="feeTotal" placeholder="Enter total fee"></div>
+            <div><label>Total Annual Fee (₹) <span style="font-size:11px; color:#64748b;">(View Only)</span></label><input type="number" id="feeTotal" placeholder="0" readonly style="background:#f1f5f9; cursor:not-allowed;"></div>
             <div><label>Already Paid (₹)</label><input type="number" id="feeAlreadyPaid" placeholder="0" readonly style="background:#f1f5f9;"></div>
         </div>
         <div style="margin-top:8px;">
@@ -1135,46 +1135,94 @@ async function importExcel(event) {
             const workbook = XLSX.read(data, {type: 'array', cellDates: true});
             const worksheet = workbook.Sheets[workbook.SheetNames[0]];
             const jsonData = XLSX.utils.sheet_to_json(worksheet, {header: 1, raw: false});
-            
+            const rawHeaders = (jsonData[0] || []).map(h => String(h || "").trim().toLowerCase().replace(/[\s_\-]+/g, " "));
+
+            // Build header index map so CSVs with any column subset or order work accurately
+            const findCol = (aliases, fallbackIdx) => {
+                for (const alias of aliases) {
+                    const idx = rawHeaders.indexOf(alias);
+                    if (idx !== -1) return idx;
+                }
+                return rawHeaders.length > 0 && rawHeaders.some(h => h === "student id" || h === "id" || h === "name" || h === "total fee")
+                    ? -1
+                    : fallbackIdx;
+            };
+
+            const col = {
+                id: findCol(["student id", "id", "roll no", "admission no"], 0),
+                name: findCol(["name", "student name"], 1),
+                dob: findCol(["dob", "date of birth"], 2),
+                gender: findCol(["gender", "sex"], 3),
+                father: findCol(["father", "father name"], 4),
+                mother: findCol(["mother", "mother name"], 5),
+                phone: findCol(["phone", "mobile", "phone number", "contact"], 6),
+                school: findCol(["school", "previous school"], 7),
+                course: findCol(["course", "group"], 8),
+                year: findCol(["year", "academic year"], 9),
+                campus: findCol(["campus"], 10),
+                transport: findCol(["transport", "bus"], 11),
+                att: findCol(["attendance", "att"], 12),
+                pass: findCol(["password", "pass"], 13),
+                totalFee: findCol(["total fee", "total annual fee", "fee", "fees", "totalfee", "annual fee"], 14)
+            };
+
+            const cell = (row, idx) => (idx >= 0 && row[idx] !== undefined && row[idx] !== null) ? String(row[idx]).trim() : "";
+
             let newStudents = [];
             for (let i = 1; i < jsonData.length; i++) {
                 let row = jsonData[i];
-                if (!row || row.length < 2) continue;
-                let id = String(row[0] || "").trim().toUpperCase();
-                let name = String(row[1] || "").trim();
+                if (!row || row.length === 0) continue;
+                let id = cell(row, col.id).toUpperCase();
+                let name = cell(row, col.name);
                 if (!id || !name || id === "STUDENT ID" || id === "ID") continue;
-                
-                // Robust date of birth parsing into standard YYYY-MM-DD
-                let formattedDob = parseExcelDob(row[2]);
 
-                // STRICT: Always assign current admin's campus
-                let assignedCampus = currentAdminCampus;
-                    
-                let assignedGender = row[3] ? String(row[3]).trim() : "Male";
-                if (currentAdminCampus.includes("Girls") || currentAdminCampus.includes("girl")) assignedGender = "Female";
-                if (currentAdminCampus.includes("Boys") || currentAdminCampus.includes("boy")) assignedGender = "Male";
+                const stuObj = {
+                    id,
+                    name,
+                    campus: currentAdminCampus
+                };
 
-                let studentPass = row[13] ? String(row[13]).trim() : "pass123";
+                const dobRaw = cell(row, col.dob);
+                if (dobRaw) stuObj.dob = parseExcelDob(dobRaw);
 
-                if (id && name && !newStudents.some(s => s.id === id)) {
-                    newStudents.push({
-                        id,
-                        name,
-                        dob: formattedDob,
-                        gender: assignedGender,
-                        father: row[4] ? String(row[4]).trim() : "",
-                        mother: row[5] ? String(row[5]).trim() : "",
-                        phone: row[6] ? String(row[6]).trim() : "",
-                        school: row[7] ? String(row[7]).trim() : "",
-                        course: row[8] ? String(row[8]).trim() : "BiPC - NEET",
-                        year: row[9] ? String(row[9]).trim() : "1st Year",
-                        campus: assignedCampus,
-                        transport: row[11] ? String(row[11]).trim().toLowerCase() === "true" : false,
-                        att: row[12] ? Number(row[12]) || 90 : 90,
-                        pass: studentPass,
-                        totalFee: row[14] !== undefined && row[14] !== "" ? Number(String(row[14]).replace(/[,₹\s]/g, "")) || 0 : 0,
-                        results: []
-                    });
+                const genderVal = cell(row, col.gender);
+                if (genderVal) stuObj.gender = genderVal;
+
+                const fatherVal = cell(row, col.father);
+                if (fatherVal) stuObj.father = fatherVal;
+
+                const motherVal = cell(row, col.mother);
+                if (motherVal) stuObj.mother = motherVal;
+
+                const phoneVal = cell(row, col.phone);
+                if (phoneVal) stuObj.phone = phoneVal;
+
+                const schoolVal = cell(row, col.school);
+                if (schoolVal) stuObj.school = schoolVal;
+
+                const courseVal = cell(row, col.course);
+                if (courseVal) stuObj.course = courseVal;
+
+                const yearVal = cell(row, col.year);
+                if (yearVal) stuObj.year = yearVal;
+
+                const transportVal = cell(row, col.transport);
+                if (transportVal) stuObj.transport = transportVal.toLowerCase() === "true" || transportVal.toLowerCase() === "yes";
+
+                const attVal = cell(row, col.att);
+                if (attVal && !isNaN(Number(attVal))) stuObj.att = Number(attVal);
+
+                const passVal = cell(row, col.pass);
+                if (passVal) stuObj.pass = passVal;
+
+                const feeRaw = cell(row, col.totalFee);
+                if (feeRaw !== "") {
+                    const parsedFee = Number(feeRaw.replace(/[,₹\s]/g, ""));
+                    if (!isNaN(parsedFee) && parsedFee >= 0) stuObj.totalFee = parsedFee;
+                }
+
+                if (!newStudents.some(s => s.id === id)) {
+                    newStudents.push(stuObj);
                 }
             }
 
@@ -1653,17 +1701,16 @@ async function saveFee() {
 
     const existingTotal = Number((fees[id] && fees[id].total) || 0);
     const existingPaid = Number((fees[id] && fees[id].paid) || 0);
-    const isTotalChanged = total > 0 && total !== existingTotal;
-    if (!id || total < 0 || isNaN(addAmount) || addAmount < 0) {
-        alert("Please enter valid fee details.");
+    if (!id || isNaN(addAmount) || addAmount <= 0) {
+        alert("Please enter a valid fee amount greater than 0 to add.");
         return;
     }
-    if (addAmount === 0 && !isTotalChanged) {
-        alert("Please enter a fee amount greater than 0 to add, or update the Total Annual Fee.");
+    if (existingTotal <= 0) {
+        alert("Total Annual Fee is ₹0. Only the Administrator can set or edit the Total Annual Fee.");
         return;
     }
-    if (existingPaid + addAmount > total) {
-        alert(`Entered amount (${money(addAmount)}) exceeds remaining due (${money(Math.max(0, total - existingPaid))}).`);
+    if (existingPaid + addAmount > existingTotal) {
+        alert(`Entered amount (${money(addAmount)}) exceeds remaining due (${money(Math.max(0, existingTotal - existingPaid))}).`);
         return;
     }
 
@@ -1673,10 +1720,9 @@ async function saveFee() {
     }
 
     try {
-        const payload = addAmount > 0 ? { studentId: id, total, addPayment: addAmount } : { studentId: id, total };
-        const res = await window.SchoolAPI.recordFee(payload);
+        const res = await window.SchoolAPI.recordFee({ studentId: id, addPayment: addAmount });
         const updatedPaid = res && res.fee ? Number(res.fee.paid ?? res.fee.paidAmount ?? (existingPaid + addAmount)) : (existingPaid + addAmount);
-        const updatedTotal = res && res.fee ? Number(res.fee.total ?? res.fee.totalFee ?? total) : total;
+        const updatedTotal = res && res.fee ? Number(res.fee.total ?? res.fee.totalFee ?? existingTotal) : existingTotal;
         fees[id] = {
             total: updatedTotal,
             paid: updatedPaid,
@@ -1694,11 +1740,7 @@ async function saveFee() {
     lastUpdatedFeeStudentId = id;
     autofillFee();
     renderAll();
-    if (addAmount > 0) {
-        alert(`✅ Added ${money(addAmount)} to ${allStudents[sIndex].name}'s paid fee. Total paid: ${money(fees[id].paid)}.`);
-    } else {
-        alert(`✅ Updated Total Annual Fee for ${allStudents[sIndex].name} to ${money(fees[id].total)}.`);
-    }
+    alert(`✅ Added ${money(addAmount)} to ${allStudents[sIndex].name}'s paid fee. Total paid: ${money(fees[id].paid)}.`);
 }
 
 // Fee results visibility state:

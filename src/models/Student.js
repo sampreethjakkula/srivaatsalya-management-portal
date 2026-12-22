@@ -16,39 +16,39 @@ const studentSchema = new mongoose.Schema({
   },
   course: {
     type: String,
-    default: 'BiPC - NEET'
+    default: ''
   },
   year: {
     type: String,
-    default: '1st Year'
+    default: ''
   },
   campus: {
     type: String,
-    default: 'Day Scholar'
+    default: ''
   },
   dob: {
     type: String,
-    default: 'Not Provided'
+    default: ''
   },
   gender: {
     type: String,
-    default: 'Not Provided'
+    default: ''
   },
   father: {
     type: String,
-    default: 'Not Provided'
+    default: ''
   },
   mother: {
     type: String,
-    default: 'Not Provided'
+    default: ''
   },
   phone: {
     type: String,
-    default: 'Not Provided'
+    default: ''
   },
   school: {
     type: String,
-    default: 'Not Provided'
+    default: ''
   },
   transport: {
     type: Boolean,
@@ -56,7 +56,7 @@ const studentSchema = new mongoose.Schema({
   },
   att: {
     type: Number,
-    default: 95
+    default: null
   },
   pass: {
     type: String,

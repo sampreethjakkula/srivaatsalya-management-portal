@@ -76,41 +76,65 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
 
       // Campus enforcement: Regular admins can ONLY import into their assigned campus!
       const assignedCampus = req.user.role === 'superadmin'
-        ? normalizeCampus(s.campus || 'Day Scholar')
+        ? (s.campus ? normalizeCampus(s.campus) : '')
         : normalizeCampus(req.user.campus);
 
-      const cleanCourse = s.course ? String(s.course).trim().replace(/\bAP\s+EAPCET\b/gi, 'EAPCET').replace(/\beapset\b/gi, 'EAPCET') : 'BiPC - NEET';
-      const studentDoc = {
+      const cleanCourse = s.course !== undefined && String(s.course).trim() !== ''
+        ? String(s.course).trim().replace(/\bAP\s+EAPCET\b/gi, 'EAPCET').replace(/\beapset\b/gi, 'EAPCET')
+        : '';
+
+      const providedFields = {
         id: cleanId,
         name: String(s.name).trim(),
-        course: cleanCourse,
-        year: s.year || '1st Year',
-        campus: assignedCampus,
-        dob: s.dob || 'Not Provided',
-        gender: s.gender || 'Not Provided',
-        father: s.father || 'Not Provided',
-        mother: s.mother || 'Not Provided',
-        phone: s.phone || 'Not Provided',
-        school: s.school || 'Not Provided',
-        transport: Boolean(s.transport),
-        att: s.att !== undefined ? Number(s.att) : 95,
-        pass: studentPassword,
-        results: Array.isArray(s.results) ? s.results : [],
         updatedAt: new Date().toISOString()
       };
+      if (assignedCampus) providedFields.campus = assignedCampus;
+      if (cleanCourse) providedFields.course = cleanCourse;
+      if (s.year !== undefined && String(s.year).trim() !== '') providedFields.year = String(s.year).trim();
+      if (s.dob !== undefined && String(s.dob).trim() !== '') providedFields.dob = String(s.dob).trim();
+      if (s.gender !== undefined && String(s.gender).trim() !== '') providedFields.gender = String(s.gender).trim();
+      if (s.father !== undefined && String(s.father).trim() !== '') providedFields.father = String(s.father).trim();
+      if (s.mother !== undefined && String(s.mother).trim() !== '') providedFields.mother = String(s.mother).trim();
+      if (s.phone !== undefined && String(s.phone).trim() !== '') providedFields.phone = String(s.phone).trim();
+      if (s.school !== undefined && String(s.school).trim() !== '') providedFields.school = String(s.school).trim();
+      if (s.transport !== undefined && s.transport !== '') providedFields.transport = Boolean(s.transport);
+      if (s.att !== undefined && s.att !== '' && !isNaN(Number(s.att))) providedFields.att = Number(s.att);
+      if (s.pass !== undefined && String(s.pass).trim() !== '') providedFields.pass = String(s.pass).trim();
+      if (Array.isArray(s.results)) providedFields.results = s.results;
 
-      // 1. Insert or update Student
+      // 1. Insert or update Student (only updating fields present in CSV; leaving omitted fields blank on new insert)
       const existingStudent = await Students.findOne({ id: cleanId });
       if (existingStudent) {
         // If regular admin, ensure existing student also belongs to their campus
         if (req.user.role === 'admin' && !isSameCampus(existingStudent.campus, req.user.campus)) {
           continue; // skip overwriting other campus student
         }
-        await Students.update({ id: cleanId }, { $set: studentDoc });
+        await Students.update({ id: cleanId }, { $set: providedFields });
       } else {
-        studentDoc.createdAt = new Date().toISOString();
-        await Students.insert(studentDoc);
+        const newStudentDoc = {
+          id: cleanId,
+          name: String(s.name).trim(),
+          course: cleanCourse,
+          year: providedFields.year || '',
+          campus: assignedCampus,
+          dob: providedFields.dob || '',
+          gender: providedFields.gender || '',
+          father: providedFields.father || '',
+          mother: providedFields.mother || '',
+          phone: providedFields.phone || '',
+          school: providedFields.school || '',
+          transport: providedFields.transport !== undefined ? providedFields.transport : false,
+          att: providedFields.att !== undefined ? providedFields.att : null,
+          pass: studentPassword,
+          results: Array.isArray(s.results) ? s.results : [],
+          createdAt: new Date().toISOString(),
+          updatedAt: providedFields.updatedAt
+        };
+        await Students.insert(newStudentDoc);
       }
+
+      const displayName = providedFields.name;
+      const displayCampus = assignedCampus || (existingStudent && existingStudent.campus) || '';
 
       // 2. Ensure Login Account (User) exists and can authenticate
       const userDoc = await Users.findOne({ username: cleanId });
@@ -120,8 +144,8 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
           username: cleanId,
           password: hashedPassword,
           role: 'student',
-          name: studentDoc.name,
-          campus: studentDoc.campus,
+          name: displayName,
+          campus: displayCampus,
           studentId: cleanId,
           createdAt: new Date().toISOString()
         });
@@ -142,9 +166,9 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
       if (!feeDoc) {
         await Fees.insert({
           studentId: cleanId,
-          studentName: studentDoc.name,
-          course: studentDoc.course,
-          year: studentDoc.year,
+          studentName: displayName,
+          course: cleanCourse || (existingStudent && existingStudent.course) || '',
+          year: providedFields.year || (existingStudent && existingStudent.year) || '',
           totalFee: targetTotalFee,
           paidAmount: 0,
           dueAmount: targetTotalFee,
@@ -160,9 +184,9 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
           { studentId: cleanId },
           {
             $set: {
-              studentName: studentDoc.name,
-              course: studentDoc.course,
-              year: studentDoc.year,
+              studentName: displayName,
+              course: cleanCourse || (existingStudent && existingStudent.course) || '',
+              year: providedFields.year || (existingStudent && existingStudent.year) || '',
               totalFee: targetTotalFee,
               dueAmount: newDue,
               status: newStatus,

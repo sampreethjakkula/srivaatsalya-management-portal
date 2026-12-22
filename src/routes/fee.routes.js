@@ -116,8 +116,10 @@ router.post('/payment', protect, authorize('admin', 'superadmin'), async (req, r
       history: []
     };
 
-    // Update total fee if provided
-    const newTotal = total !== undefined ? Number(total) : current.total;
+    // Only superadmin can edit totalFee on an existing fee record; admin can only add payments
+    const newTotal = (req.user.role === 'superadmin' && total !== undefined)
+      ? Number(total)
+      : (fee ? current.total : (total !== undefined ? Number(total) : 0));
 
     // Update paid amount
     let newPaid = current.paid;

@@ -2016,8 +2016,8 @@ function superAutofillFee() {
         if (document.getElementById("feePaid")) document.getElementById("feePaid").value = "";
         return;
     }
-    const f = fees[id] || { total: (s.fee || 100000), paid: 0 };
-    if (document.getElementById("feeTotal")) document.getElementById("feeTotal").value = f.total || s.fee || 100000;
+    const f = fees[id] || { total: (s.fee !== undefined ? s.fee : 0), paid: 0 };
+    if (document.getElementById("feeTotal")) document.getElementById("feeTotal").value = f.total !== undefined ? f.total : 0;
     if (document.getElementById("feePaid")) document.getElementById("feePaid").value = f.paid !== undefined ? f.paid : 0;
 }
 
@@ -2029,19 +2029,23 @@ async function superSaveFee() {
         return;
     }
     const s = allStudents.find(x => x.id === id);
+    const totalInput = document.getElementById("feeTotal");
     const paidInput = document.getElementById("feePaid");
+    const newTotal = Number(totalInput ? totalInput.value : 0);
     const newPaid = Number(paidInput ? paidInput.value : 0);
-    if (isNaN(newPaid) || newPaid < 0) {
-        alert("⚠️ Please enter a valid non-negative paid amount.");
+    if (isNaN(newTotal) || newTotal < 0 || isNaN(newPaid) || newPaid < 0) {
+        alert("⚠️ Please enter valid non-negative fee amounts.");
         return;
     }
 
     if (!fees[id]) {
-        fees[id] = { total: (s && s.fee) || 100000, paid: 0, history: [] };
+        fees[id] = { total: newTotal, paid: 0, history: [] };
     }
-    const totalFee = Number(fees[id].total) || (s && s.fee) || 100000;
+    const totalFee = newTotal;
     const oldPaid = Number(fees[id].paid) || 0;
+    fees[id].total = totalFee;
     fees[id].paid = newPaid;
+    if (s) s.totalFee = totalFee;
 
     if (!fees[id].history) fees[id].history = [];
     const diff = newPaid - oldPaid;
@@ -2092,8 +2096,8 @@ function renderFilteredFees() {
         if (!matchGroup(s.course, fGroup)) return false;
         if (!matchExam(s.course, fExam)) return false;
 
-        let f = fees[s.id] || { total: (s.fee || 100000), paid: 0 };
-        let termFee = (Number(f.total) || 100000) / 3;
+        let f = fees[s.id] || { total: (s.fee !== undefined ? s.fee : 0), paid: 0 };
+        let termFee = Number(f.total || 0) / 3;
         let paidForThisTerm = Math.min(Math.max(0, (Number(f.paid) || 0) - (termNum - 1) * termFee), termFee);
 
         let status = "Not Paid";
@@ -2119,8 +2123,8 @@ function renderFilteredFees() {
     }
 
     tableEl.innerHTML = filtered.map(s => {
-        let f = fees[s.id] || { total: (s.fee || 100000), paid: 0 };
-        let total = Number(f.total) || (s.fee || 100000);
+        let f = fees[s.id] || { total: (s.fee !== undefined ? s.fee : 0), paid: 0 };
+        let total = f.total !== undefined ? Number(f.total) : Number(s.fee || 0);
         let paid = Number(f.paid) || 0;
         let dueAmount = Math.max(0, total - paid);
         let termFee = total / 3;
