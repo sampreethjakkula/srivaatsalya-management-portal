@@ -139,8 +139,13 @@ app.delete('/api/achievements/:id', authProtect, authAuthorize('admin', 'superad
 
 // Health check endpoint for load balancers
 app.get('/api/health', (req, res) => {
+  const mongoose = require('mongoose');
+  const isMongo = mongoose.connection.readyState === 1;
   res.json({
     status: 'healthy',
+    database: isMongo ? 'mongodb_atlas' : 'local_nedb',
+    dbName: isMongo ? mongoose.connection.name : 'nedb',
+    mongoUriConfigured: Boolean(process.env.MONGO_URI),
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
   });
