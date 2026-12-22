@@ -1160,8 +1160,8 @@ async function importExcel(event) {
                 name: findCol(["name", "student name"], 1),
                 dob: findCol(["dob", "date of birth"], 2),
                 gender: findCol(["gender", "sex"], 3),
-                father: findCol(["father", "father name"], 4),
-                mother: findCol(["mother", "mother name"], 5),
+                father: findCol(["father", "father name", "father s name", "fathers name"], 4),
+                mother: findCol(["mother", "mother name", "mother s name", "mothers name"], 5),
                 phone: findCol(["phone", "mobile", "phone number", "contact"], 6),
                 school: findCol(["school", "previous school"], 7),
                 course: findCol(["course", "group"], 8),
@@ -1186,6 +1186,7 @@ async function importExcel(event) {
                 let id = cell(row, col.id).toUpperCase();
                 let name = cell(row, col.name);
                 if (!id || !name || id === "STUDENT ID" || id === "ID") continue;
+                if (/^(pocket money|material fees?|tuition fees?|tution fees?|total)$/i.test(name)) continue;
 
                 const stuObj = {
                     id,
