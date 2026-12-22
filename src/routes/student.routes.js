@@ -133,16 +133,43 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
         }
       }
 
-      // 3. Ensure Fee profile exists
+      // 3. Ensure Fee profile exists (use CSV totalFee if provided, otherwise 0)
+      const rawCsvFee = s.totalFee ?? s.fee ?? s.total;
+      const parsedCsvFee = rawCsvFee !== undefined && rawCsvFee !== '' ? Number(String(rawCsvFee).replace(/[,₹\s]/g, '')) : 0;
+      const targetTotalFee = !isNaN(parsedCsvFee) && parsedCsvFee > 0 ? parsedCsvFee : 0;
+
       const feeDoc = await Fees.findOne({ studentId: cleanId });
       if (!feeDoc) {
         await Fees.insert({
           studentId: cleanId,
-          total: 100000,
-          paid: 0,
-          history: [],
+          studentName: studentDoc.name,
+          course: studentDoc.course,
+          year: studentDoc.year,
+          totalFee: targetTotalFee,
+          paidAmount: 0,
+          dueAmount: targetTotalFee,
+          status: 'Pending',
+          paymentHistory: [],
           updatedAt: new Date().toISOString()
         });
+      } else if (targetTotalFee > 0) {
+        const existingPaid = Number(feeDoc.paidAmount ?? feeDoc.paid ?? 0);
+        const newDue = Math.max(0, targetTotalFee - existingPaid);
+        const newStatus = existingPaid === 0 ? 'Pending' : existingPaid >= targetTotalFee ? 'Paid' : 'Partial';
+        await Fees.update(
+          { studentId: cleanId },
+          {
+            $set: {
+              studentName: studentDoc.name,
+              course: studentDoc.course,
+              year: studentDoc.year,
+              totalFee: targetTotalFee,
+              dueAmount: newDue,
+              status: newStatus,
+              updatedAt: new Date().toISOString()
+            }
+          }
+        );
       }
 
       createdCount++;
@@ -222,11 +249,18 @@ router.post('/', protect, authorize('admin', 'superadmin'), async (req, res) => 
     // Create fee profile
     const existingFee = await Fees.findOne({ studentId: cleanId });
     if (!existingFee) {
+      const reqTotalFee = Number(req.body.totalFee || 0);
+      const initTotalFee = !isNaN(reqTotalFee) && reqTotalFee > 0 ? reqTotalFee : 0;
       await Fees.insert({
         studentId: cleanId,
-        total: 100000,
-        paid: 0,
-        history: [],
+        studentName: name.trim(),
+        course: cleanCourse,
+        year: year || '1st Year',
+        totalFee: initTotalFee,
+        paidAmount: 0,
+        dueAmount: initTotalFee,
+        status: 'Pending',
+        paymentHistory: [],
         updatedAt: new Date().toISOString()
       });
     }

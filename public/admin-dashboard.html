@@ -283,7 +283,7 @@ main{margin-left:65px;width:calc(100% - 65px);padding:12px}
         <datalist id="feeStudentOptions"></datalist>
         <div id="feeCurrentSummary" style="display:none; background:#f0f5f8; border:1px solid #cbd5e1; border-radius:6px; padding:10px 12px; margin:8px 0 12px; font-size:13px; color:#164e70;"></div>
         <div class="formgrid">
-            <div><label>Total Annual Fee (₹)</label><input type="number" id="feeTotal" placeholder="Enter total fee" readonly style="background:#f1f5f9;"></div>
+            <div><label>Total Annual Fee (₹)</label><input type="number" id="feeTotal" placeholder="Enter total fee"></div>
             <div><label>Already Paid (₹)</label><input type="number" id="feeAlreadyPaid" placeholder="0" readonly style="background:#f1f5f9;"></div>
         </div>
         <div style="margin-top:8px;">
@@ -1172,7 +1172,7 @@ async function importExcel(event) {
                         transport: row[11] ? String(row[11]).trim().toLowerCase() === "true" : false,
                         att: row[12] ? Number(row[12]) || 90 : 90,
                         pass: studentPass,
-                        totalFee: row[14] !== undefined && row[14] !== "" ? Number(String(row[14]).replace(/[,₹\\s]/g, "")) || 0 : 0,
+                        totalFee: row[14] !== undefined && row[14] !== "" ? Number(String(row[14]).replace(/[,₹\s]/g, "")) || 0 : 0,
                         results: []
                     });
                 }
@@ -1202,12 +1202,16 @@ async function importExcel(event) {
                     }
                 });
 
-                // 3. Re-sync from server to ensure complete consistency with cloud
+                // 3. Re-sync students & fees from server to ensure complete consistency with cloud
                 if (window.SchoolAPI) {
                     try {
                         const cloudStudents = await window.SchoolAPI.getStudents();
                         if (cloudStudents && cloudStudents.length > 0) {
                             allStudents = cloudStudents;
+                        }
+                        const cloudFees = await window.SchoolAPI.getFees();
+                        if (cloudFees) {
+                            fees = cloudFees;
                         }
                     } catch (e) {}
                 }
@@ -1621,16 +1625,8 @@ function autofillFee() {
     }
     id = student.id;
     let f = fees[id] || { total: 0, paid: 0 };
-    let totalFee = 0;
+    let totalFee = Number(f.total || student.totalFee || 0);
     let paidSoFar = Number(f.paid || 0);
-    if (f && f.total > 0) {
-        totalFee = Number(f.total);
-    } else {
-        let defaultTuition = COURSE_FEES[student.course] || 100000;
-        let defaultHostel = student.campus.includes("Campus") ? HOSTEL_FEE : 0;
-        let defaultTransport = student.transport ? TRANSPORT_FEE : 0;
-        totalFee = Number(student.totalFee || (defaultTuition + defaultHostel + defaultTransport));
-    }
     document.getElementById("feeTotal").value = totalFee;
     if (alreadyPaidEl) alreadyPaidEl.value = paidSoFar;
     document.getElementById("feePaid").value = "";
@@ -1655,9 +1651,15 @@ async function saveFee() {
         return;
     }
 
+    const existingTotal = Number((fees[id] && fees[id].total) || 0);
     const existingPaid = Number((fees[id] && fees[id].paid) || 0);
-    if (!id || total <= 0 || isNaN(addAmount) || addAmount <= 0) {
-        alert("Please enter a valid fee amount greater than 0 to add.");
+    const isTotalChanged = total > 0 && total !== existingTotal;
+    if (!id || total < 0 || isNaN(addAmount) || addAmount < 0) {
+        alert("Please enter valid fee details.");
+        return;
+    }
+    if (addAmount === 0 && !isTotalChanged) {
+        alert("Please enter a fee amount greater than 0 to add, or update the Total Annual Fee.");
         return;
     }
     if (existingPaid + addAmount > total) {
@@ -1671,7 +1673,8 @@ async function saveFee() {
     }
 
     try {
-        const res = await window.SchoolAPI.recordFee({ studentId: id, total, addPayment: addAmount });
+        const payload = addAmount > 0 ? { studentId: id, total, addPayment: addAmount } : { studentId: id, total };
+        const res = await window.SchoolAPI.recordFee(payload);
         const updatedPaid = res && res.fee ? Number(res.fee.paid ?? res.fee.paidAmount ?? (existingPaid + addAmount)) : (existingPaid + addAmount);
         const updatedTotal = res && res.fee ? Number(res.fee.total ?? res.fee.totalFee ?? total) : total;
         fees[id] = {
@@ -1691,7 +1694,11 @@ async function saveFee() {
     lastUpdatedFeeStudentId = id;
     autofillFee();
     renderAll();
-    alert(`✅ Added ${money(addAmount)} to ${allStudents[sIndex].name}'s paid fee. Total paid: ${money(fees[id].paid)}.`);
+    if (addAmount > 0) {
+        alert(`✅ Added ${money(addAmount)} to ${allStudents[sIndex].name}'s paid fee. Total paid: ${money(fees[id].paid)}.`);
+    } else {
+        alert(`✅ Updated Total Annual Fee for ${allStudents[sIndex].name} to ${money(fees[id].total)}.`);
+    }
 }
 
 // Fee results visibility state:
