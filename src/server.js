@@ -146,6 +146,7 @@ app.get('/api/health', (req, res) => {
     database: isMongo ? 'mongodb_atlas' : 'local_nedb',
     dbName: isMongo ? mongoose.connection.name : 'nedb',
     mongoUriConfigured: Boolean(process.env.MONGO_URI),
+    dbError: isMongo ? null : (global.lastDbError || null),
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
   });

@@ -10,11 +10,13 @@ const connectDB = async () => {
   try {
     const conn = await mongoose.connect(uri, {
       dbName: 'sri_vaatsalya',
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 15000,
       maxPoolSize: 50
     });
+    global.lastDbError = null;
     console.log(`[Database] Connected to Cloud MongoDB Atlas: ${conn.connection.host}`);
   } catch (err) {
+    global.lastDbError = err.message;
     console.warn(`[Database Warning] Could not reach MongoDB URI (${err.message}). Defaulting to local persistent engine.`);
   }
 };
