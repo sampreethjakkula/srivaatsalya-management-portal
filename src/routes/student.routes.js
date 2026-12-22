@@ -159,10 +159,10 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
 
       // 3. Ensure Fee profile exists (use CSV totalFee if provided, otherwise 0)
       const rawCsvFee = s.totalFee ?? s.fee ?? s.total;
-      const numericFeeStr = rawCsvFee !== undefined && rawCsvFee !== null && rawCsvFee !== ''
-        ? String(rawCsvFee).replace(/[^0-9.]/g, '')
-        : '';
-      const parsedCsvFee = numericFeeStr !== '' ? Number(numericFeeStr) : 0;
+      const feeMatch = rawCsvFee !== undefined && rawCsvFee !== null && rawCsvFee !== ''
+        ? String(rawCsvFee).replace(/,/g, '').match(/\d+(?:\.\d+)?/)
+        : null;
+      const parsedCsvFee = feeMatch ? Number(feeMatch[0]) : 0;
       const targetTotalFee = !isNaN(parsedCsvFee) && parsedCsvFee > 0 ? parsedCsvFee : 0;
 
       const feeDoc = await Fees.findOne({ studentId: cleanId });

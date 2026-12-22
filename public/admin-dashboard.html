@@ -1228,8 +1228,8 @@ async function importExcel(event) {
 
                 const feeRaw = cell(row, col.totalFee);
                 if (feeRaw !== "") {
-                    const numericStr = feeRaw.replace(/[^0-9.]/g, "");
-                    const parsedFee = numericStr !== "" ? Number(numericStr) : NaN;
+                    const m = feeRaw.replace(/,/g, "").match(/\d+(?:\.\d+)?/);
+                    const parsedFee = m ? Number(m[0]) : NaN;
                     if (!isNaN(parsedFee) && parsedFee >= 0) stuObj.totalFee = parsedFee;
                 }
 
