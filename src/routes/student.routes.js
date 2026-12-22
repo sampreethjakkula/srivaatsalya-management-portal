@@ -29,6 +29,11 @@ router.get('/', protect, authorize('admin', 'superadmin'), async (req, res) => {
       );
     }
 
+    // Preserve natural numeric/alphanumeric Student ID order (1, 2, ..., 184)
+    students.sort((a, b) =>
+      String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true, sensitivity: 'base' })
+    );
+
     res.json({ success: true, count: students.length, students });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

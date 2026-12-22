@@ -1751,7 +1751,7 @@ function renderAllStudentsTable(campusStudents) {
         return;
     }
 
-    tbody.innerHTML = displayList.slice().reverse().map(s => {
+    tbody.innerHTML = displayList.map(s => {
         const cleanId = String(s.id).trim().toUpperCase();
         const isChecked = selectedStudentIds.has(cleanId) ? "checked" : "";
         return `
