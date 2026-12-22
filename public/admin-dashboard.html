@@ -1135,17 +1135,24 @@ async function importExcel(event) {
             const workbook = XLSX.read(data, {type: 'array', cellDates: true});
             const worksheet = workbook.Sheets[workbook.SheetNames[0]];
             const jsonData = XLSX.utils.sheet_to_json(worksheet, {header: 1, raw: false});
-            const rawHeaders = (jsonData[0] || []).map(h => String(h || "").trim().toLowerCase().replace(/[\s_\-]+/g, " "));
+            const rawHeaders = (jsonData[0] || []).map(h =>
+                String(h || "").replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+            );
 
-            // Build header index map so CSVs with any column subset or order work accurately
-            const findCol = (aliases, fallbackIdx) => {
+            // Build header index map so CSVs with any column subset, formatting, or order work accurately
+            const hasHeaderRow = rawHeaders.some(h =>
+                h === "student id" || h === "id" || h === "name" || h === "student name" || (h.includes("total") && h.includes("fee"))
+            );
+            const findCol = (aliases, fallbackIdx, fuzzyFn) => {
                 for (const alias of aliases) {
                     const idx = rawHeaders.indexOf(alias);
                     if (idx !== -1) return idx;
                 }
-                return rawHeaders.length > 0 && rawHeaders.some(h => h === "student id" || h === "id" || h === "name" || h === "total fee")
-                    ? -1
-                    : fallbackIdx;
+                if (fuzzyFn) {
+                    const fIdx = rawHeaders.findIndex(fuzzyFn);
+                    if (fIdx !== -1) return fIdx;
+                }
+                return hasHeaderRow ? -1 : fallbackIdx;
             };
 
             const col = {
@@ -1163,7 +1170,11 @@ async function importExcel(event) {
                 transport: findCol(["transport", "bus"], 11),
                 att: findCol(["attendance", "att"], 12),
                 pass: findCol(["password", "pass"], 13),
-                totalFee: findCol(["total fee", "total annual fee", "fee", "fees", "totalfee", "annual fee"], 14)
+                totalFee: findCol(
+                    ["total fee", "total fees", "total annual fee", "student total fee", "fee", "fees", "totalfee", "annual fee", "fee amount", "total fee inr", "total fee rs"],
+                    14,
+                    h => (h.includes("total") && h.includes("fee")) || h === "fees" || h === "fee"
+                )
             };
 
             const cell = (row, idx) => (idx >= 0 && row[idx] !== undefined && row[idx] !== null) ? String(row[idx]).trim() : "";
@@ -1217,7 +1228,8 @@ async function importExcel(event) {
 
                 const feeRaw = cell(row, col.totalFee);
                 if (feeRaw !== "") {
-                    const parsedFee = Number(feeRaw.replace(/[,₹\s]/g, ""));
+                    const numericStr = feeRaw.replace(/[^0-9.]/g, "");
+                    const parsedFee = numericStr !== "" ? Number(numericStr) : NaN;
                     if (!isNaN(parsedFee) && parsedFee >= 0) stuObj.totalFee = parsedFee;
                 }
 
@@ -1236,12 +1248,16 @@ async function importExcel(event) {
                         });
                     } catch (apiErr) {
                         console.error("Bulk upload API error:", apiErr);
+                        alert("❌ Failed to save CSV students to MongoDB: " + (apiErr.message || apiErr));
+                        return;
                     }
                 }
 
                 // 2. NON-DESTRUCTIVE MERGE: Update existing or append new students without wiping any old students
                 newStudents.forEach(stu => {
-                    if (stu.totalFee > 0 && !fees[stu.id]) fees[stu.id] = { total: stu.totalFee, paid: 0 };
+                    if (stu.totalFee > 0) {
+                        fees[stu.id] = { ...(fees[stu.id] || { paid: 0 }), total: stu.totalFee };
+                    }
                     const idx = allStudents.findIndex(s => s.id === stu.id);
                     if (idx > -1) {
                         allStudents[idx] = { ...allStudents[idx], ...stu };
