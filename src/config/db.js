@@ -9,6 +9,7 @@ const connectDB = async () => {
 
   try {
     const conn = await mongoose.connect(uri, {
+      dbName: 'sri_vaatsalya',
       serverSelectionTimeoutMS: 5000,
       maxPoolSize: 50
     });
