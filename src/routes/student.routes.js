@@ -105,8 +105,7 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
       const nowIso = new Date().toISOString();
       const providedFields = {
         id: cleanId,
-        name: String(s.name).trim(),
-        updatedAt: nowIso
+        name: String(s.name).trim()
       };
       if (assignedCampus) providedFields.campus = assignedCampus;
       if (cleanCourse) providedFields.course = cleanCourse;
@@ -148,9 +147,7 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
           transport: providedFields.transport !== undefined ? providedFields.transport : false,
           att: providedFields.att !== undefined ? providedFields.att : null,
           pass: studentPassword,
-          results: Array.isArray(s.results) ? s.results : [],
-          createdAt: nowIso,
-          updatedAt: nowIso
+          results: Array.isArray(s.results) ? s.results : []
         };
         studentBulkOps.push({
           updateOne: { filter: { id: cleanId }, update: { $setOnInsert: newStudentDoc }, upsert: true }
@@ -214,8 +211,7 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
           paidAmount: 0,
           dueAmount: targetTotalFee,
           status: 'Pending',
-          paymentHistory: [],
-          updatedAt: nowIso
+          paymentHistory: []
         };
         feeBulkOps.push({
           updateOne: { filter: { studentId: cleanId }, update: { $setOnInsert: newFeeDoc }, upsert: true }
@@ -231,8 +227,7 @@ router.post('/bulk', protect, authorize('admin', 'superadmin'), async (req, res)
           year: providedFields.year || (existingStudent && existingStudent.year) || '',
           totalFee: targetTotalFee,
           dueAmount: newDue,
-          status: newStatus,
-          updatedAt: nowIso
+          status: newStatus
         };
         feeBulkOps.push({
           updateOne: { filter: { studentId: cleanId }, update: { $set: feeUpdateFields } }

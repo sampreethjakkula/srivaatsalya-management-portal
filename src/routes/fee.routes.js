@@ -249,8 +249,7 @@ router.post('/bulk-payment', protect, authorize('admin', 'superadmin'), async (r
         paidAmount:     newPaid,
         dueAmount:      newDue,
         status:         newStatus,
-        paymentHistory: newHistory,
-        updatedAt:      new Date().toISOString()
+        paymentHistory: newHistory
       };
 
       bulkOps.push({
