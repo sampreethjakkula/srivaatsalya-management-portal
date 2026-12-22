@@ -262,8 +262,8 @@ main{margin-left:65px;width:calc(100% - 65px);padding:12px}
     <div class="card" style="background:#f0f5f8;border:1px dashed #164e70;">
         <h3>📥 Bulk Upload Fee Details (Excel / CSV)</h3>
         <p style="font-size:13px;margin-bottom:15px;color:#31536b;">
-            Upload fee details for existing students. Required columns: <strong>Student ID, Total Fee, Amount Paid</strong>.
-            Existing fee records for matching students will be updated; other students will remain unchanged.
+            Upload fee payments for existing students. Required columns: <strong>Student ID, Add Fee Amount (₹)</strong>.
+            The entered amount will be added to each student's paid fee; rows with 0 or blank amounts are skipped.
         </p>
         <div class="actions">
             <button type="button" class="light" onclick="downloadFeeTemplate()">⬇ 1. Download Fee Template</button>
@@ -1584,7 +1584,7 @@ function fillDropdowns() {
 function downloadFeeTemplate() {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet([
-        ["Student ID", "Total Fee", "Amount Paid"]
+        ["Student ID", "Add Fee Amount (₹)"]
     ]);
     XLSX.utils.book_append_sheet(wb, ws, "Fees");
     XLSX.writeFile(wb, "Student_Fee_Upload_Template.xlsx");
@@ -1601,60 +1601,118 @@ async function importFeeExcel(event) {
             const sheet = workbook.Sheets[workbook.SheetNames[0]];
             const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false });
             if (!rows || rows.length < 2) {
-                alert("The fee Excel file has no fee records.");
+                alert("The fee CSV/Excel file has no fee records.");
                 return;
             }
 
-            const header = rows[0].map(v => String(v || "").trim().toLowerCase());
-            const idCol = header.findIndex(v => ["student id", "id"].includes(v));
+            const header = rows[0].map(v =>
+                String(v || "").replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+            );
+            const idCol = header.findIndex(v => ["student id", "id", "roll no"].includes(v));
+            const addFeeCol = header.findIndex(v =>
+                ["add fee amount", "add fee", "add payment", "fee amount", "installment"].includes(v) ||
+                (v.includes("add") && v.includes("fee"))
+            );
             const totalCol = header.findIndex(v => ["total fee", "total annual fee", "total"].includes(v));
             const paidCol = header.findIndex(v => ["amount paid", "paid", "total fee paid"].includes(v));
-            if (idCol < 0 || totalCol < 0 || paidCol < 0) {
-                alert("Excel headers must include: Student ID, Total Fee, Amount Paid.");
+
+            const isAddFeeMode = idCol >= 0 && addFeeCol >= 0;
+            const isLegacyMode = idCol >= 0 && totalCol >= 0 && paidCol >= 0;
+
+            if (!isAddFeeMode && !isLegacyMode) {
+                alert("CSV/Excel headers must include: Student ID, Add Fee Amount (₹) (or Student ID, Total Fee, Amount Paid).");
                 return;
             }
 
             const updates = [];
             const seen = new Set();
             const invalidRows = [];
+            let skippedZeroCount = 0;
+
             for (let i = 1; i < rows.length; i++) {
                 const row = rows[i];
                 if (!row || !row.length) continue;
                 const id = String(row[idCol] || "").trim();
                 if (!id) continue;
 
-                const total = Number(String(row[totalCol] ?? "").replace(/[,₹\s]/g, ""));
-                const paid = Number(String(row[paidCol] ?? "0").replace(/[,₹\s]/g, ""));
                 const student = allStudents.find(st => String(st.id).toLowerCase() === id.toLowerCase());
-
-                if (!student) { invalidRows.push(`Row ${i + 1}: Student ID ${id} not found`); continue; }
-                if (currentAdminCampus !== "All Campuses" && !matchCampus(student.campus, currentAdminCampus)) {
-                    invalidRows.push(`Row ${i + 1}: ${id} belongs to another campus`); continue;
+                if (!student) {
+                    // Ignore trailing summary/blank rows that have no student & no amount
+                    if (isAddFeeMode && String(row[addFeeCol] ?? "").trim() === "") continue;
+                    invalidRows.push(`Row ${i + 1}: Student ID ${id} not found`);
+                    continue;
                 }
-                if (!Number.isFinite(total) || !Number.isFinite(paid) || total <= 0 || paid < 0 || paid > total) {
-                    invalidRows.push(`Row ${i + 1}: Invalid total fee or amount paid for ${id}`); continue;
+                if (currentAdminCampus !== "All Campuses" && !matchCampus(student.campus, currentAdminCampus)) {
+                    invalidRows.push(`Row ${i + 1}: ${id} belongs to another campus`);
+                    continue;
                 }
                 if (seen.has(id.toLowerCase())) {
-                    invalidRows.push(`Row ${i + 1}: Duplicate Student ID ${id}`); continue;
+                    invalidRows.push(`Row ${i + 1}: Duplicate Student ID ${id}`);
+                    continue;
                 }
                 seen.add(id.toLowerCase());
-                updates.push({ student, id: student.id, total, paid });
+
+                if (isAddFeeMode) {
+                    const rawAmt = String(row[addFeeCol] ?? "").trim();
+                    if (rawAmt === "") { skippedZeroCount++; continue; }
+                    const m = rawAmt.replace(/,/g, "").match(/\d+(?:\.\d+)?/);
+                    const addAmount = m ? Number(m[0]) : NaN;
+                    if (!Number.isFinite(addAmount) || addAmount < 0) {
+                        invalidRows.push(`Row ${i + 1}: Invalid Add Fee Amount "${rawAmt}" for ${id}`);
+                        continue;
+                    }
+                    if (addAmount === 0) { skippedZeroCount++; continue; }
+
+                    const f = fees[student.id] || { total: Number(student.totalFee || 0), paid: 0 };
+                    const existingTotal = Number(f.total || student.totalFee || 0);
+                    const existingPaid = Number(f.paid || 0);
+                    if (existingTotal <= 0) {
+                        invalidRows.push(`Row ${i + 1}: ${id} has ₹0 Total Annual Fee (Administrator must set Total Fee first)`);
+                        continue;
+                    }
+                    if (existingPaid + addAmount > existingTotal) {
+                        invalidRows.push(`Row ${i + 1}: ${id} amount ₹${addAmount} exceeds remaining due ₹${Math.max(0, existingTotal - existingPaid)}`);
+                        continue;
+                    }
+                    updates.push({ student, id: student.id, mode: "add", addAmount });
+                } else {
+                    const total = Number(String(row[totalCol] ?? "").replace(/[,₹\s]/g, ""));
+                    const paid = Number(String(row[paidCol] ?? "0").replace(/[,₹\s]/g, ""));
+                    if (!Number.isFinite(total) || !Number.isFinite(paid) || total <= 0 || paid < 0 || paid > total) {
+                        invalidRows.push(`Row ${i + 1}: Invalid total fee or amount paid for ${id}`);
+                        continue;
+                    }
+                    updates.push({ student, id: student.id, mode: "legacy", total, paid });
+                }
             }
 
             if (!updates.length) {
-                alert("No valid fee rows found.\n" + invalidRows.slice(0, 10).join("\n"));
+                alert("No valid non-zero fee rows found to update.\n" + invalidRows.slice(0, 10).join("\n"));
                 return;
             }
-            if (!confirm(`Update fee records for ${updates.length} students? Existing records for other students will not be changed.`)) return;
+            if (!confirm(`Add/update fee records for ${updates.length} students?` + (skippedZeroCount ? ` (${skippedZeroCount} zero/blank rows will be skipped)` : ""))) return;
 
             let saved = 0;
             for (const item of updates) {
                 try {
-                    if (window.SchoolAPI && typeof window.SchoolAPI.recordFee === "function") {
-                        await window.SchoolAPI.recordFee({ studentId: item.id, total: item.total, paid: item.paid });
+                    if (item.mode === "add") {
+                        if (window.SchoolAPI && typeof window.SchoolAPI.recordFee === "function") {
+                            const res = await window.SchoolAPI.recordFee({ studentId: item.id, addPayment: item.addAmount });
+                            const existingPaid = Number((fees[item.id] && fees[item.id].paid) || 0);
+                            const existingTotal = Number((fees[item.id] && fees[item.id].total) || item.student.totalFee || 0);
+                            fees[item.id] = {
+                                total: res && res.fee ? Number(res.fee.total ?? res.fee.totalFee ?? existingTotal) : existingTotal,
+                                paid: res && res.fee ? Number(res.fee.paid ?? res.fee.paidAmount ?? (existingPaid + item.addAmount)) : (existingPaid + item.addAmount),
+                                history: (res && res.fee && (res.fee.history || res.fee.paymentHistory)) || (fees[item.id] && fees[item.id].history) || []
+                            };
+                        }
+                    } else {
+                        if (window.SchoolAPI && typeof window.SchoolAPI.recordFee === "function") {
+                            await window.SchoolAPI.recordFee({ studentId: item.id, total: item.total, paid: item.paid });
+                        }
+                        fees[item.id] = { total: item.total, paid: item.paid };
+                        item.student.totalFee = item.total;
                     }
-                    fees[item.id] = { total: item.total, paid: item.paid };
-                    item.student.totalFee = item.total;
                     saved++;
                 } catch (apiErr) {
                     console.error("Fee upload failed for " + item.id, apiErr);
@@ -1664,7 +1722,8 @@ async function importFeeExcel(event) {
 
             persist();
             renderAll();
-            alert(`Fee upload completed. Successfully processed ${saved} student(s).` +
+            alert(`✅ Fee upload completed. Successfully updated ${saved} student(s).` +
+                (skippedZeroCount ? `\nSkipped ${skippedZeroCount} zero/blank row(s).` : "") +
                 (invalidRows.length ? `\n\nSkipped/failed rows:\n${invalidRows.slice(0, 12).join("\n")}` : ""));
         } catch (err) {
             console.error("Fee Excel import error:", err);
