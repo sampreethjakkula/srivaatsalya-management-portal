@@ -174,15 +174,31 @@ router.post('/bulk-payment', protect, authorize('admin', 'superadmin'), async (r
       return res.status(400).json({ success: false, message: 'Array of payments is required.' });
     }
 
+    const cleanIds = [...new Set(payments.map(p => p && p.studentId ? String(p.studentId).trim().toUpperCase() : '').filter(Boolean))];
+    if (cleanIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'No valid studentIds provided.' });
+    }
+
+    // Batch-fetch all students & fees in 2 queries instead of N*3 sequential queries
+    const [studentDocs, feeDocs] = await Promise.all([
+      Students.find({ id: { $in: cleanIds } }),
+      Fees.find({ studentId: { $in: cleanIds } })
+    ]);
+
+    const studentMap = new Map(studentDocs.map(s => [String(s.id).trim().toUpperCase(), s]));
+    const feeMapById = new Map(feeDocs.map(f => [String(f.studentId).trim().toUpperCase(), f]));
+
     let updatedCount = 0;
     const errors = [];
     const updatedFees = {};
+    const bulkOps = [];
+    const nedbUpdates = [];
 
     for (const item of payments) {
       if (!item || !item.studentId) continue;
       const cleanId = String(item.studentId).trim().toUpperCase();
 
-      const student = await Students.findOne({ id: cleanId });
+      const student = studentMap.get(cleanId);
       if (!student) {
         errors.push({ studentId: cleanId, reason: 'Student not found.' });
         continue;
@@ -193,7 +209,7 @@ router.post('/bulk-payment', protect, authorize('admin', 'superadmin'), async (r
         continue;
       }
 
-      let fee = await Fees.findOne({ studentId: cleanId });
+      const fee = feeMapById.get(cleanId);
       const current = fee ? normalizeFee(fee) : { studentId: cleanId, total: 0, paid: 0, history: [] };
 
       const newTotal = (req.user.role === 'superadmin' && item.total !== undefined)
@@ -235,7 +251,15 @@ router.post('/bulk-payment', protect, authorize('admin', 'superadmin'), async (r
         updatedAt:      new Date().toISOString()
       };
 
-      await Fees.update({ studentId: cleanId }, { $set: updateFields }, { upsert: true });
+      bulkOps.push({
+        updateOne: {
+          filter: { studentId: cleanId },
+          update: { $set: updateFields },
+          upsert: true
+        }
+      });
+      nedbUpdates.push({ cleanId, updateFields });
+
       updatedFees[cleanId] = {
         total:   newTotal,
         paid:    newPaid,
@@ -244,6 +268,18 @@ router.post('/bulk-payment', protect, authorize('admin', 'superadmin'), async (r
         history: newHistory
       };
       updatedCount++;
+    }
+
+    const mongoose = require('mongoose');
+    if (bulkOps.length > 0) {
+      if (mongoose.connection.readyState === 1) {
+        const FeeModel = require('../models/Fee');
+        await FeeModel.bulkWrite(bulkOps, { ordered: false });
+      } else {
+        await Promise.all(
+          nedbUpdates.map(u => Fees.update({ studentId: u.cleanId }, { $set: u.updateFields }, { upsert: true }))
+        );
+      }
     }
 
     res.json({

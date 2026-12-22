@@ -1637,8 +1637,12 @@ async function importFeeExcel(event) {
 
                 const student = allStudents.find(st => String(st.id).toLowerCase() === id.toLowerCase());
                 if (!student) {
-                    // Ignore trailing summary/blank rows that have no student & no amount
-                    if (isAddFeeMode && String(row[addFeeCol] ?? "").trim() === "") continue;
+                    // Ignore trailing summary/blank/0 rows that have no student
+                    const rawAddVal = isAddFeeMode ? String(row[addFeeCol] ?? "").trim() : "";
+                    if (isAddFeeMode && (rawAddVal === "" || Number(rawAddVal.replace(/,/g, "")) === 0)) {
+                        skippedZeroCount++;
+                        continue;
+                    }
                     invalidRows.push(`Row ${i + 1}: Student ID ${id} not found`);
                     continue;
                 }
