@@ -1693,31 +1693,43 @@ async function importFeeExcel(event) {
             if (!confirm(`Add/update fee records for ${updates.length} students?` + (skippedZeroCount ? ` (${skippedZeroCount} zero/blank rows will be skipped)` : ""))) return;
 
             let saved = 0;
-            for (const item of updates) {
-                try {
-                    if (item.mode === "add") {
-                        if (window.SchoolAPI && typeof window.SchoolAPI.recordFee === "function") {
-                            const res = await window.SchoolAPI.recordFee({ studentId: item.id, addPayment: item.addAmount });
-                            const existingPaid = Number((fees[item.id] && fees[item.id].paid) || 0);
-                            const existingTotal = Number((fees[item.id] && fees[item.id].total) || item.student.totalFee || 0);
+            try {
+                const payload = updates.map(item =>
+                    item.mode === "add"
+                        ? { studentId: item.id, addPayment: item.addAmount }
+                        : { studentId: item.id, total: item.total, paid: item.paid }
+                );
+                if (window.SchoolAPI && typeof window.SchoolAPI.bulkRecordFees === "function") {
+                    const bulkRes = await window.SchoolAPI.bulkRecordFees(payload);
+                    saved = Number((bulkRes && bulkRes.updatedCount) || 0);
+                    if (bulkRes && bulkRes.fees) {
+                        Object.entries(bulkRes.fees).forEach(([sid, fObj]) => {
+                            fees[sid] = fObj;
+                        });
+                    }
+                    if (bulkRes && Array.isArray(bulkRes.errors) && bulkRes.errors.length) {
+                        bulkRes.errors.forEach(e => invalidRows.push(`${e.studentId}: ${e.reason}`));
+                    }
+                } else if (window.SchoolAPI && typeof window.SchoolAPI.recordFee === "function") {
+                    for (const item of updates) {
+                        const reqBody = item.mode === "add"
+                            ? { studentId: item.id, addPayment: item.addAmount }
+                            : { studentId: item.id, total: item.total, paid: item.paid };
+                        const res = await window.SchoolAPI.recordFee(reqBody);
+                        if (res && res.fee) {
                             fees[item.id] = {
-                                total: res && res.fee ? Number(res.fee.total ?? res.fee.totalFee ?? existingTotal) : existingTotal,
-                                paid: res && res.fee ? Number(res.fee.paid ?? res.fee.paidAmount ?? (existingPaid + item.addAmount)) : (existingPaid + item.addAmount),
-                                history: (res && res.fee && (res.fee.history || res.fee.paymentHistory)) || (fees[item.id] && fees[item.id].history) || []
+                                total: Number(res.fee.total ?? res.fee.totalFee ?? 0),
+                                paid: Number(res.fee.paid ?? res.fee.paidAmount ?? 0),
+                                history: res.fee.history || res.fee.paymentHistory || []
                             };
                         }
-                    } else {
-                        if (window.SchoolAPI && typeof window.SchoolAPI.recordFee === "function") {
-                            await window.SchoolAPI.recordFee({ studentId: item.id, total: item.total, paid: item.paid });
-                        }
-                        fees[item.id] = { total: item.total, paid: item.paid };
-                        item.student.totalFee = item.total;
+                        saved++;
                     }
-                    saved++;
-                } catch (apiErr) {
-                    console.error("Fee upload failed for " + item.id, apiErr);
-                    invalidRows.push(`${item.id}: Cloud save failed (${apiErr.message})`);
                 }
+            } catch (apiErr) {
+                console.error("Bulk fee upload failed:", apiErr);
+                alert("❌ Failed to save fee records to MongoDB: " + (apiErr.message || apiErr));
+                return;
             }
 
             persist();

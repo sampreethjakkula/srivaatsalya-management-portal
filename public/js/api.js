@@ -130,6 +130,13 @@ window.SchoolAPI = {
     });
   },
 
+  async bulkRecordFees(payments) {
+    return await this.request('/api/fees/bulk-payment', {
+      method: 'POST',
+      body: JSON.stringify({ payments })
+    });
+  },
+
   // ================= ATTENDANCE =================
   async getAttendance(studentId) {
     const res = await this.request(`/api/attendance/student/${encodeURIComponent(studentId)}`);

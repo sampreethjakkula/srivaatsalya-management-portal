@@ -165,6 +165,99 @@ router.post('/payment', protect, authorize('admin', 'superadmin'), async (req, r
   }
 });
 
+// @route   POST /api/fees/bulk-payment
+// Body: { payments: [{ studentId, addPayment, total, paid, receiptNo, notes }] }
+router.post('/bulk-payment', protect, authorize('admin', 'superadmin'), async (req, res) => {
+  try {
+    const { payments } = req.body;
+    if (!Array.isArray(payments) || payments.length === 0) {
+      return res.status(400).json({ success: false, message: 'Array of payments is required.' });
+    }
+
+    let updatedCount = 0;
+    const errors = [];
+    const updatedFees = {};
+
+    for (const item of payments) {
+      if (!item || !item.studentId) continue;
+      const cleanId = String(item.studentId).trim().toUpperCase();
+
+      const student = await Students.findOne({ id: cleanId });
+      if (!student) {
+        errors.push({ studentId: cleanId, reason: 'Student not found.' });
+        continue;
+      }
+
+      if (req.user.role === 'admin' && !isSameCampus(student.campus, req.user.campus)) {
+        errors.push({ studentId: cleanId, reason: 'Access Denied: Student belongs to another campus.' });
+        continue;
+      }
+
+      let fee = await Fees.findOne({ studentId: cleanId });
+      const current = fee ? normalizeFee(fee) : { studentId: cleanId, total: 0, paid: 0, history: [] };
+
+      const newTotal = (req.user.role === 'superadmin' && item.total !== undefined)
+        ? Number(item.total)
+        : (fee ? current.total : (item.total !== undefined ? Number(item.total) : 0));
+
+      let newPaid = current.paid;
+      const newHistory = Array.isArray(current.history) ? [...current.history] : [];
+
+      if (item.addPayment !== undefined && Number(item.addPayment) > 0) {
+        const addAmt = Number(item.addPayment);
+        newPaid = current.paid + addAmt;
+        newHistory.push({
+          amount:      addAmt,
+          date:        new Date().toISOString().split('T')[0],
+          receiptNo:   item.receiptNo || `REC-${Date.now().toString().slice(-6)}`,
+          notes:       item.notes || 'Bulk CSV Fee Payment',
+          collectedBy: req.user.username || req.user.name || 'Admin',
+          adminCampus: req.user.campus || ''
+        });
+      } else if (item.paid !== undefined) {
+        newPaid = Number(item.paid);
+      } else {
+        continue;
+      }
+
+      const newDue = Math.max(0, newTotal - newPaid);
+      const newStatus = newPaid === 0 ? 'Pending' : (newTotal > 0 && newPaid >= newTotal) ? 'Paid' : 'Partial';
+
+      const updateFields = {
+        studentName:    student.name || cleanId,
+        course:         student.course || '',
+        year:           student.year || '',
+        totalFee:       newTotal,
+        paidAmount:     newPaid,
+        dueAmount:      newDue,
+        status:         newStatus,
+        paymentHistory: newHistory,
+        updatedAt:      new Date().toISOString()
+      };
+
+      await Fees.update({ studentId: cleanId }, { $set: updateFields }, { upsert: true });
+      updatedFees[cleanId] = {
+        total:   newTotal,
+        paid:    newPaid,
+        due:     newDue,
+        status:  newStatus,
+        history: newHistory
+      };
+      updatedCount++;
+    }
+
+    res.json({
+      success: true,
+      updatedCount,
+      errors,
+      fees: updatedFees,
+      message: `Updated ${updatedCount} fee record(s).`
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // @route   GET /api/fees/admin-collections
 // Returns fee collection breakdown by admin, scoped by campus
 router.get('/admin-collections', protect, authorize('admin', 'superadmin'), async (req, res) => {
